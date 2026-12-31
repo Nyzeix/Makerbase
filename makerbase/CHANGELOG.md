@@ -1,5 +1,9 @@
 # Historique
 
+## 1.0.3
+
+- Le quadrillage s’arrête au cadre des dessins. La marge de 8 px reste unie sur les cartes, les fiches, la liste avec cadres et la planche d’accueil, en clair et en sombre.
+
 ## 1.0.2
 
 - Papier millimétré ivoire à traits bistre en thème clair et bleu de Prusse en thème sombre.

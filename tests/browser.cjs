@@ -47,6 +47,18 @@ async function main() {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         'débordement ' + label,
       )
+      // La trame s’arrête au filet, y compris sur les plans sans cartouche.
+      const bounded = await el('.plan').evaluateAll((plans) =>
+        plans.every((plan) => {
+          const paper = getComputedStyle(plan)
+          const frame = getComputedStyle(plan, '::after')
+          const clipped = paper.backgroundClip
+            .split(',')
+            .every((layer) => layer.trim() === 'content-box')
+          return frame.display === 'none' || (clipped && paper.padding === frame.inset)
+        }),
+      )
+      assert.ok(bounded, 'quadrillage hors cadre dans ' + label)
       if (dir) await page.screenshot({ path: path.join(dir, label + '.png'), fullPage: true })
     }
     await page.goto(url)
@@ -158,6 +170,9 @@ async function main() {
     assert.deepEqual(await paper(), light)
     await shot('atelier')
     await dimensions('desktop')
+    await click('list')
+    await shot('liste-bureau')
+    await click('grid')
     await click('theme')
     assert.deepEqual(await paper(), dark)
     await shot('sombre')

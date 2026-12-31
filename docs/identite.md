@@ -14,7 +14,7 @@ La trame est dessinée en CSS. Un carreau mesure 8 pixels CSS, avec deux niveaux
 
 | Élément | Règle |
 | --- | --- |
-| Espacement | Pas de 4 px. Le cadre du plan se place à 8 px du bord et rejoint le cartouche sous le dessin. |
+| Espacement | Pas de 4 px. Le quadrillage s’arrête au cadre du plan. Une marge unie de 8 px sépare le cadre du bord de la fiche. |
 | Couleur | Bleu cobalt sur ivoire, bleu pâle sur bleu de Prusse. L’ocre signale les quantités manquantes et le vert un stock complet. |
 | Icônes | Pictogrammes au trait de 1,5 unité dans une boîte de 16 px. Les dessins des pièces ont leur propre échelle. |
 | Libellés | « Ton premier montage » ouvre le carnet vide. Les quantités en stock et à acheter restent distinctes de l’étape du projet. |

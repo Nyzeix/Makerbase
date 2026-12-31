@@ -477,6 +477,10 @@ body,
   --grid-light: 0.085;
   --grid-medium: 0.085;
   --grid-strong: 0.055;
+  /* Le papier et le filet partagent le même retrait. Le cartouche ferme le bas. */
+  --plan-inset: 8px 8px 0;
+  padding: var(--plan-inset);
+  background-clip: content-box;
   color: var(--pen);
   background-color: var(--sheet);
   background-position: 8px 8px;
@@ -484,14 +488,17 @@ body,
 .plan::after {
   content: '';
   position: absolute;
-  inset: 8px 8px 0;
+  inset: var(--plan-inset);
   border: 1px solid var(--frame);
   border-bottom: none;
   pointer-events: none;
 }
+.welcome .plan,
+.list .plan {
+  --plan-inset: 8px;
+}
 .welcome .plan::after,
 .list .plan::after {
-  bottom: 8px;
   border-bottom: 1px solid var(--frame);
 }
 .welcome .plan {
@@ -1458,6 +1465,9 @@ dialog:has(.big) {
   .list .diagram {
     width: 140%;
     left: -20%;
+  }
+  .list .plan {
+    --plan-inset: 0;
   }
   .list .plan::after,
   .list .detail {
