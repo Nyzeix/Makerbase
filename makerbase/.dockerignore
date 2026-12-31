@@ -3,3 +3,5 @@
 !*.py
 !web/
 !web/**
+!templates/
+!templates/**

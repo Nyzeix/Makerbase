@@ -1,4 +1,5 @@
-"""Lance un atelier jetable sous un préfixe comme celui d’Ingress."""
+"""Serve a temporary workshop behind a simulated Ingress prefix."""
+import argparse
 import json
 import sys
 import tempfile
@@ -18,9 +19,16 @@ SAMPLE = [
 ]
 
 
-def examples(app):
+def examples(app, language):
+    english = [
+        ("Weather station", "Measure greenhouse temperature and humidity with an ESP32.", "BME280 sensor"),
+        ("Planetary gearbox", "Control the speed of a turntable for product photos.", "608 bearing"),
+        ("Raspberry Pi 5 case", "Make room for an NVMe SSD and improve airflow.", "M2.5 screw"),
+    ]
     client = app.test_client()
-    for title, kind, stage, purpose, name, need, have, price in SAMPLE:
+    for i, (title, kind, stage, purpose, name, need, have, price) in enumerate(SAMPLE):
+        if language == "en":
+            title, purpose, name = english[i]
         data = dict(title=title, kind=kind, purpose=purpose, stage=stage, base=0,
                     parts=[dict(name=name, need=need, have=have, price=price,
                                 url="https://example.org/catalogue")])
@@ -30,10 +38,15 @@ def examples(app):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--empty", action="store_true")
+    parser.add_argument("--language", choices=["en", "fr"], default="fr")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "options.json").write_text(json.dumps({"language": args.language}))
         app = create_app(folder, source="127.0.0.1")
-        if "--empty" not in sys.argv:
-            examples(app)
+        if not args.empty:
+            examples(app, args.language)
         prefix = "/api/hassio_ingress/atelier-test"
         server = make_server("127.0.0.1", 0, DispatcherMiddleware(Response(status=404), {prefix: app}))
         print(f"http://127.0.0.1:{server.server_port}{prefix}/", flush=True)

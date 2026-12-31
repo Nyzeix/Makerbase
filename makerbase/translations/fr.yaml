@@ -1,0 +1,4 @@
+configuration:
+  language:
+    name: Langue par défaut
+    description: Choisis le français (fr) ou l’anglais (en). Redémarre Makerbase pour appliquer ce réglage. Dans l’application, FR et EN ont priorité pour ce navigateur.

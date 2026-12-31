@@ -1,4 +1,4 @@
-// Pictogrammes et dessins isométriques de l'atelier.
+// Workshop icons and isometric illustrations.
 const paths = {
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   list: 'M4 5h.1M4 12h.1M4 19h.1M9 5h12M9 12h12M9 19h12',
@@ -46,12 +46,12 @@ const kinds = [
 ]
 const kindIcon = (k) => ['chip', 'tool', 'layers', 'box', 'grid', 'tool'][kinds.indexOf(k)] || 'box'
 
-// Vues secondaires au trait. Aucun identifiant SVG partagé entre les fiches.
-// Les axes et les coupes servent à reconnaître une famille de projets.
+// Detail views share no SVG identifiers across projects.
+// Axes and sections distinguish project types.
 function detailViews({ gear, board }) {
   const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
   if (gear) {
-    // Coupe du moyeu et vue de face, avec cercle primitif et axe de rotation.
+    // Hub section and front elevation with pitch circle and axis.
     const side = `<path fill="var(--pale)" d="M5-15H10V-9H13V-5H31V6H20V10H5Z"/>
       <path d="M5-10l5-5M5-5l5-5M5 0l8-8M5 5l10-10M5 10 20-5M10 10 25-5M15 10 30-5M20 10 31-1M29 6l2-2" stroke-width=".58"/>`
     const front = repeat(
@@ -72,7 +72,7 @@ function detailViews({ gear, board }) {
     </g>`
   }
   if (board) {
-    // Filtre RC, boîtier à broches et repère de la première broche.
+    // RC filter, chip package and pin 1 marker.
     return `<g transform="translate(26 39)">
       <path d="M4 0h12v-4h21v8H16V0M37 0h29M51 0v15m-9 0h18m-18 5h18m-9 0v12m-9 0h18m-15 4h12m-9 4h6"/>
       <circle cx="2" r="2"/><circle cx="68" r="2"/><circle cx="51" r="1.6" fill="currentColor"/>
@@ -85,7 +85,7 @@ function detailViews({ gear, board }) {
       <path d="M-29-24h-6v48h6m-9-24h6M-24 29v4h48v-4"/>
     </g>`
   }
-  // Couvercle et face des connecteurs, en projection orthogonale.
+  // Orthographic views of the lid and connector panel.
   return `<g transform="translate(51 50) scale(.9)">
     <rect x="-31" y="-20" width="62" height="40" rx="1" fill="var(--paper)"/>
     ${repeat(4, (i) => `<circle cx="${i % 2 ? 26 : -26}" cy="${i < 2 ? -15 : 15}" r="1.6"/>`)}
@@ -100,7 +100,7 @@ function detailViews({ gear, board }) {
   </g>`
 }
 
-// Projection axonométrique. Les dessins ne sont pas à l’échelle.
+// Axonometric projection. Illustrations are not to scale.
 function drawing(kind, study = false) {
   const idx = kinds.indexOf(kind),
     board = idx === 0 || idx === 4,

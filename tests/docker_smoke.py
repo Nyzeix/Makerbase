@@ -1,4 +1,4 @@
-"""À exécuter dans une image de test sans volume utilisateur et sans réseau."""
+"""Run offline in a disposable container with no user volumes."""
 import json
 import subprocess
 import sys
@@ -20,9 +20,9 @@ def start(command, status):
             return process
         except URLError:
             if process.poll() is not None:
-                raise RuntimeError("Échec du démarrage")
+                raise RuntimeError("Startup failed")
             time.sleep(.1)
-    raise RuntimeError("Délai dépassé")
+    raise RuntimeError("Startup timed out")
 
 
 def stop(process):
@@ -31,13 +31,19 @@ def stop(process):
 
 
 if Path("/data/atelier.sqlite3").exists():
-    raise RuntimeError("Utiliser un conteneur neuf, sans monter de volume.")
+    raise RuntimeError("Use a fresh container without a mounted volume.")
 stop(start(["server.py"], 403))
-print("Contrôle Ingress actif")
+print("Ingress check passed")
+with Path("/data/options.json").open("x") as options:
+    json.dump({"language":"en"}, options)
 command = ["-c", "from app import create_app; from waitress import serve; "
            "serve(create_app('/data', source='127.0.0.1'),host='127.0.0.1',port=8099)"]
 server = start(command, 200)
 url = "http://127.0.0.1:8099/api/projects"
+with urlopen("http://127.0.0.1:8099/", timeout=5) as r:
+    assert b'<html lang="en"' in r.read()
+with urlopen("http://127.0.0.1:8099/web/i18n.js", timeout=5) as r:
+    assert b"messages" in r.read()
 data = {"base": 0, "title": "Banc de test", "kind": "Mixte", "stage": "Conception"}
 body = ('--test\r\nContent-Disposition: form-data; name="data"\r\n\r\n' +
         json.dumps(data) + '\r\n--test--\r\n').encode()
@@ -50,4 +56,4 @@ server = start(command, 200)
 with urlopen(url, timeout=5) as response:
     assert json.load(response) == [first]
 stop(server)
-print("Serveur HTTP et persistance après redémarrage validés")
+print("English startup, HTTP and restart persistence passed")

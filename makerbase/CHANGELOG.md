@@ -1,28 +1,30 @@
-# Historique
+# Changelog
+
+## 1.1.0
+
+- Install and update Makerbase through the Home Assistant app store with prebuilt ARM64 and AMD64 images.
+- Choose the default language in Configuration. Switch between French and English in the app without losing a draft.
+- Localise project types, stages, dates, prices, validation messages, automatic version notes and exports. Keep project data and original files intact.
+- Provide English documentation and screenshots.
 
 ## 1.0.3
 
-- Le quadrillage s’arrête au cadre des dessins. La marge de 8 px reste unie sur les cartes, les fiches, la liste avec cadres et la planche d’accueil, en clair et en sombre.
+- Keep graph paper inside the drawing frame with an 8 px plain margin in both themes.
 
 ## 1.0.2
 
-- Papier millimétré ivoire à traits bistre en thème clair et bleu de Prusse en thème sombre.
-- Planches de dessin au premier démarrage et pour les projets sans photo. Vues en coupe du moyeu, pistes électroniques et vues du boîtier en complément de l’éclaté.
-- Fond uni pour les zones de saisie, les photos et les tableaux. Le quadrillage et les dessins fonctionnent hors ligne.
-- Même application, aucun changement des données ni des sauvegardes.
+- Add ivory graph paper and Prussian blue themes, mechanical sections, circuit details and exploded views.
+- Keep photos, tables and forms on a plain background. Drawings work offline.
 
 ## 1.0.1
 
-- Identité « Carnet de fabrication » en thèmes clair et sombre.
-- Cartouche sous chaque visuel avec type, étape et version.
-- Distinction entre pièces en stock et quantités manquantes.
-- Nomenclature des pièces et des achats avec colonnes alignées et lecture adaptée au mobile.
-- Mise à jour visuelle de la même application, sans changement du stockage.
+- Add light and dark workshop notebook themes and a title block with project type, stage and version.
+- Distinguish available and missing quantities. Adapt the parts and shopping tables for mobile screens.
 
 ## 1.0.0
 
-- Création et classement des projets avec types personnalisés, style et description.
-- Suivi des pièces, des liens, des quantités et du budget restant.
-- Photos, modèles et documents avec miniatures et téléchargement des originaux.
-- Versions complètes, restauration et export ZIP.
-- Interface Ingress en français avec thèmes clair et sombre.
+- Create and filter projects with custom types, styles and descriptions.
+- Track quantities, purchase links and remaining costs.
+- Attach photos, models and documents. Preview and download original files.
+- Save, restore and export project snapshots.
+- Open the French interface in light or dark mode through Home Assistant Ingress.

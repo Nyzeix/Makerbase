@@ -8,9 +8,9 @@ const esc = (v) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   )
 const stages = ['Idée', 'Conception', 'Prototype', 'Assemblage', 'Terminé', 'Archivé']
-const euro = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
+const euro = (c) => (c / 100).toLocaleString(locale(), { style: 'currency', currency: 'EUR' })
 const when = (s) =>
-  new Date(s).toLocaleString('fr-FR', {
+  new Date(s).toLocaleString(locale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -19,15 +19,16 @@ const when = (s) =>
   })
 const size = (n) =>
   n < 1048576
-    ? Math.ceil(n / 1024) + ' Kio'
-    : (n / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mio'
-const plural = (n, s) => n + ' ' + s + (n > 1 ? 's' : '')
+    ? Math.ceil(n / 1024) + (language === 'en' ? ' KiB' : ' Kio')
+    : (n / 1048576).toLocaleString(locale(), { maximumFractionDigits: 1 }) +
+      (language === 'en' ? ' MiB' : ' Mio')
+const plural = (n, s) => n + ' ' + s + ((language === 'en' ? n !== 1 : n > 1) ? 's' : '')
 const money = (p) => (p.price == null ? '—' : euro(p.price))
 const need = (p) => Math.max(0, p.need - p.have)
 const total = (parts, fn) => parts.reduce((s, p) => s + fn(p), 0)
 const budget = (parts, qty) => {
   const unknown = parts.some((p) => p.price == null && qty(p))
-  if (unknown && !parts.some((p) => p.price != null && qty(p))) return 'À chiffrer'
+  if (unknown && !parts.some((p) => p.price != null && qty(p))) return t('unpriced')
   return euro(total(parts, (p) => (p.price || 0) * qty(p))) + (unknown ? '*' : '')
 }
 const key = (q) =>
@@ -43,7 +44,12 @@ const button = (a, i, t, c = '', val = '') =>
 const tool = (a, i, t, val = '', c = '') =>
   `<button type="button" data-a="${a}" data-val="${esc(val)}" aria-label="${esc(t)}" title="${esc(t)}" class="tool ${c}">${icon(i)}</button>`
 const options = (choices, selected) =>
-  choices.map((x) => `<option ${x === selected ? 'selected' : ''}>${esc(x)}</option>`).join('')
+  choices
+    .map(
+      (x) =>
+        `<option value="${esc(x)}" ${x === selected ? 'selected' : ''}>${esc(choices === stages ? stageName(x) : kindName(x))}</option>`,
+    )
+    .join('')
 let projects = [],
   versions = [],
   current,
@@ -74,11 +80,12 @@ function toast(t, bad = false) {
   timer = setTimeout(() => (el.hidden = true), bad ? 7000 : 3300)
 }
 async function request(url, params = {}) {
-  const res = await fetch(url, { ...params, headers: { 'X-Makerbase': '1', ...params.headers } })
-  const data = await res
-    .json()
-    .catch(() => ({ error: 'Réponse inattendue. Vérifie la connexion et la taille des fichiers.' }))
-  if (!res.ok || data.error) throw Error(data.error || 'Échec de la requête.')
+  const res = await fetch(url, {
+    ...params,
+    headers: { 'X-Makerbase': '1', 'X-Makerbase-Language': language, ...params.headers },
+  })
+  const data = await res.json().catch(() => ({ error: t('unexpected') }))
+  if (!res.ok || data.error) throw Error(data.error || t('requestFailed'))
   return data
 }
 const json = (url, body, method = 'POST') =>
@@ -89,12 +96,12 @@ const openDialog = (html) => {
 }
 const warn = (title, text, action, label) =>
   openDialog(
-    `<h2>${title}</h2><p>${text}</p><div class="row end">${button('close', '', 'Annuler', 'secondary')}${button(action, '', label, 'primary')}</div>`,
+    `<h2>${title}</h2><p>${text}</p><div class="row end">${button('close', '', t('cancel'), 'secondary')}${button(action, '', label, 'primary')}</div>`,
   )
 function confirmAction(title, text, label) {
   return new Promise((resolve) => {
     openDialog(
-      `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row end"><button type="button" class="secondary" id="no">Annuler</button><button type="button" class="primary" id="yes">${esc(label)}</button></div>`,
+      `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row end"><button type="button" class="secondary" id="no">${t('cancel')}</button><button type="button" class="primary" id="yes">${esc(label)}</button></div>`,
     )
     modal.returnValue = ''
     modal.addEventListener('close', () => resolve(modal.returnValue === 'accept'), { once: true })
@@ -108,9 +115,10 @@ function header() {
     (p) => p.parts.filter(need).length,
   )
   $('#head').innerHTML =
-    `<div class="bar wrap"><button type="button" data-a="home" class="brand" aria-label="Makerbase, mes projets"><img src="web/mark.svg" width="32" height="32" alt="">Makerbase</button>
- <nav><button data-a="home" class="${page !== 'buy' ? 'on' : ''}">${icon('grid')}Projets</button><button data-a="buy" class="${page === 'buy' ? 'on' : ''}">${icon('cart')}Achats${count ? `<b class="count">${count}</b>` : ''}</button></nav>
- <div class="row">${tool('theme', dark ? 'sun' : 'moon', dark ? 'Thème clair' : 'Thème sombre')}${page !== 'edit' ? button('new', 'plus', 'Nouveau projet', page === 'detail' || !projects.length ? 'secondary' : 'primary') : ''}</div></div>`
+    `<div class="bar wrap"><button type="button" data-a="home" class="brand" aria-label="${t('homeLabel')}"><img src="web/mark.svg" width="32" height="32" alt="">Makerbase</button>
+ <nav><button data-a="home" class="${page !== 'buy' ? 'on' : ''}">${icon('grid')}${t('jobs')}</button><button data-a="buy" class="${page === 'buy' ? 'on' : ''}">${icon('cart')}${t('shop')}${count ? `<b class="count">${count}</b>` : ''}</button></nav>
+ <span class="languages" role="group" aria-label="${t('language')}">${['fr', 'en'].map((code) => `<button type="button" lang="${code}" data-a="language" data-val="${code}" aria-pressed="${language === code}" aria-label="${code === 'fr' ? 'Français' : 'English'}">${code.toUpperCase()}</button>`).join('')}</span>
+ <div class="row">${tool('theme', dark ? 'sun' : 'moon', dark ? t('light') : t('dark'))}${page !== 'edit' ? button('new', 'plus', t('newProject'), page === 'detail' || !projects.length ? 'secondary' : 'primary') : ''}</div></div>`
 }
 function go(next, html) {
   $('#toast').hidden = true
@@ -123,10 +131,10 @@ function go(next, html) {
   window.scrollTo(0, 0)
   document.title = (next === 'detail' ? current.title + ' · ' : '') + 'Makerbase'
 }
-// Même cartouche au bas de la vue du projet pour la grille, la liste et la fiche.
+// Shared title block for cards, list rows and project details.
 function cartouche(p) {
-  return `<div class="cartouche"><span class="type" title="${esc(p.kind)}">${icon(kindIcon(p.kind))}<span>${esc(p.kind)}</span></span>
-    <span class="phase">${esc(p.stage)}</span><span class="revision" aria-label="Version ${p.rev}">v${p.rev}</span></div>`
+  return `<div class="cartouche"><span class="type" title="${esc(kindName(p.kind))}">${icon(kindIcon(p.kind))}<span>${esc(kindName(p.kind))}</span></span>
+    <span class="phase">${esc(stageName(p.stage))}</span><span class="revision" aria-label="Version ${p.rev}">v${p.rev}</span></div>`
 }
 function art(p, interactive = false) {
   const i = p.files.findIndex((f) => f.kind === 'photo')
@@ -141,13 +149,13 @@ function art(p, interactive = false) {
 }
 function stock(p) {
   const required = total(p.parts, (part) => part.need)
-  if (!required) return '<span class="stock">Aucune pièce renseignée</span>'
+  if (!required) return `<span class="stock">${t('noParts')}</span>`
   const missing = total(p.parts, need)
   const available = required - missing
   return `<span class="stock">
-    <span><b>${available}</b> sur <b>${required}</b> en stock</span>
-    <span class="${missing ? 'warn' : 'ok'}">${missing ? `<b>${missing}</b> à acheter` : 'Au complet'}</span>
-    <progress aria-label="Pièces disponibles" max="${required}" value="${available}" class="${missing ? '' : 'full'}"></progress>
+    <span><b>${available}</b> ${t('of')} <b>${required}</b> ${t('inStock')}</span>
+    <span class="${missing ? 'warn' : 'ok'}">${missing ? `<b>${missing}</b> ${t('toBuy')}` : t('complete')}</span>
+    <progress aria-label="${t('available')}" max="${required}" value="${available}" class="${missing ? '' : 'full'}"></progress>
  </span>`
 }
 function card(p) {
@@ -155,24 +163,26 @@ function card(p) {
     ${art(p)}${cartouche(p)}
     <div class="body">
      <h2>${esc(p.title)}</h2>
-     <p>${esc(p.purpose || p.description || p.style || 'Description à compléter')}</p>
-     <div class="cardfoot">${stock(p)}<span class="filecount" title="${plural(p.files.length, 'fichier')}" aria-label="${plural(p.files.length, 'fichier')}">${icon('clip')}${p.files.length}</span></div>
+     <p>${esc(p.purpose || p.description || p.style || t('noDescription'))}</p>
+     <div class="cardfoot">${stock(p)}<span class="filecount" title="${plural(p.files.length, t('file'))}" aria-label="${plural(p.files.length, t('file'))}">${icon('clip')}${p.files.length}</span></div>
     </div></button>`
 }
 function home() {
-  const types = [...new Set(projects.map((p) => p.kind))].sort((a, b) => a.localeCompare(b, 'fr'))
+  const types = [...new Set(projects.map((p) => p.kind))].sort((a, b) =>
+    kindName(a).localeCompare(kindName(b), locale()),
+  )
   if (!types.includes(category)) category = ''
-  const filters = `<div class="filters"><label class="search">${icon('search')}<input id="query" type="search" placeholder="Projet ou pièce" aria-label="Rechercher un projet ou une pièce" value="${esc(search)}"></label>
- <select aria-label="Filtrer par étape" id="stage"><option value="">Toutes les étapes</option>${options(stages, stage)}</select>
- <div class="switch">${tool('grid', 'grid', 'Grille', '', list ? '' : 'selected')}${tool('list', 'list', 'Liste', '', list ? 'selected' : '')}</div></div>`
+  const filters = `<div class="filters"><label class="search">${icon('search')}<input id="query" type="search" placeholder="${t('search')}" aria-label="${t('searchLabel')}" value="${esc(search)}"></label>
+ <select aria-label="${t('filterStage')}" id="stage"><option value="">${t('allStages')}</option>${options(stages, stage)}</select>
+ <div class="switch">${tool('grid', 'grid', t('grid'), '', list ? '' : 'selected')}${tool('list', 'list', t('list'), '', list ? 'selected' : '')}</div></div>`
   go(
     'home',
-    `<div class="heading"><h1>Mes projets <small id="count"></small></h1>${projects.length ? filters : ''}</div>` +
+    `<div class="heading"><h1>${t('myProjects')} <small id="count"></small></h1>${projects.length ? filters : ''}</div>` +
       (projects.length
-        ? `<div class="chips" role="group" aria-label="Type de projet">${['', ...types].map((c) => button('cat', '', c || 'Tous', c === category ? 'active' : '', c)).join('')}</div>
+        ? `<div class="chips" role="group" aria-label="${t('kind')}">${['', ...types].map((c) => button('cat', '', kindName(c) || t('all'), c === category ? 'active' : '', c)).join('')}</div>
  <div id="results"></div>`
         : `<section class="panel empty welcome"><div class="art plan">${drawing('Mécanique', true)}${drawing('Mixte')}${drawing('Électronique', true)}</div>
- <h2>Ton premier montage</h2><p>Réunis tes plans, tes photos et tes pièces. Tu pourras retrouver chaque version du montage.</p>${button('new', 'plus', 'Créer un projet', 'primary')}</section>`),
+ <h2>${t('first')}</h2><p>${t('welcome')}</p>${button('new', 'plus', t('create'), 'primary')}</section>`),
   )
   if (projects.length) results()
 }
@@ -185,6 +195,7 @@ function results() {
         [
           p.title,
           p.kind,
+          kindName(p.kind),
           p.purpose,
           p.description,
           p.style,
@@ -197,11 +208,11 @@ function results() {
   $('#results').className = list ? 'list' : 'cards'
   $('#results').innerHTML =
     found.map(card).join('') ||
-    `<div class="empty"><h2>Aucun résultat</h2>${button('reset', '', 'Effacer les filtres', 'secondary')}</div>`
+    `<div class="empty"><h2>${t('noResults')}</h2>${button('reset', '', t('clear'), 'secondary')}</div>`
 }
 async function openProject(id, section = 'parts') {
   const history = await request(api + '/' + id + '/history')
-  if (!history.length) throw Error('Ce projet a été supprimé.')
+  if (!history.length) throw Error(t('deleted'))
   versions = history
   current = history[0]
   tab = section
@@ -209,27 +220,27 @@ async function openProject(id, section = 'parts') {
   detail()
 }
 const saveLink = (p) =>
-  `<a class="secondary" download href="${base(p)}/export">${icon('download')}Exporter le ZIP</a>`
+  `<a class="secondary" download href="${base(p)}/export?lang=${language}">${icon('download')}${t('export')}</a>`
 function detail() {
   const p = current,
     past = p.rev !== versions[0].rev
   const controls = past
-    ? button('latest', 'clock', 'Version actuelle', 'secondary') +
-      button('restore', 'clock', 'Restaurer', 'primary')
-    : button('edit', 'edit', 'Modifier', 'primary')
+    ? button('latest', 'clock', t('latest'), 'secondary') +
+      button('restore', 'clock', t('restore'), 'primary')
+    : button('edit', 'edit', t('edit'), 'primary')
   go(
     'detail',
-    `<div class="heading tight">${button('home', 'arrow', 'Mes projets', 'back')}<div class="row">${saveLink(p)}${controls}</div></div>
- ${past ? `<div class="banner">Version v${p.rev} · Lecture seule</div>` : ''}
+    `<div class="heading tight">${button('home', 'arrow', t('myProjects'), 'back')}<div class="row">${saveLink(p)}${controls}</div></div>
+ ${past ? `<div class="banner">Version v${p.rev} · ${t('readOnly')}</div>` : ''}
  <section class="hero panel"><div class="plate">${art(p, true)}${cartouche(p)}</div><div class="overview">
  <h1>${esc(p.title)}</h1>${p.style ? `<span class="style">${esc(p.style)}</span>` : ''}
- ${p.purpose ? `<h3>Utilité</h3><p>${esc(p.purpose)}</p>` : ''}
+ ${p.purpose ? `<h3>${t('purpose')}</h3><p>${esc(p.purpose)}</p>` : ''}
  ${p.description ? `<h3>Description</h3><p>${esc(p.description)}</p>` : ''}
  <small>${esc(p.tag)}${p.tag ? ' · ' : ''}${when(p.saved)}</small>
  </div></section>
  <div class="tabs">${[
-   ['parts', 'Pièces', p.parts.length],
-   ['files', 'Fichiers', p.files.length],
+   ['parts', t('parts'), p.parts.length],
+   ['files', t('files'), p.files.length],
    ['versions', 'Versions', versions.length],
  ]
    .map(([v, n, c]) => button('tab', '', n + ' (' + c + ')', tab === v ? 'on' : '', v))
@@ -243,28 +254,25 @@ function partsTable(project, shopping = false) {
       const left = need(r)
       if (shopping && !left) return ''
       const name = r.url
-        ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank" title="Ouvrir le lien d’achat">${esc(r.name)} ${icon('external')}</a>`
+        ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank" title="${t('link')}">${esc(r.name)} ${icon('external')}</a>`
         : esc(r.name)
       const amount = r.price === null ? '—' : euro(r.price * left)
       return `<tr class="part">
       <th scope="row">${name}</th>
-      <td class="quantity">${r.have} / ${r.need}<span> en stock</span></td>
-      <td class="missing ${left ? 'warn' : 'ok'}">${left ? `${left}<span> à acheter</span>` : 'Au complet'}</td>
-      <td class="unit">${money(r)}<span> / u.</span></td>
-      <td class="amount">${shopping ? button('received', 'check', 'Reçu', 'secondary', project.id + ':' + i) : `<span>À prévoir </span>${amount}`}</td>
+      <td class="quantity">${r.have} / ${r.need}<span> ${t('inStock')}</span></td>
+      <td class="missing ${left ? 'warn' : 'ok'}">${left ? `${left}<span> ${t('toBuy')}</span>` : t('complete')}</td>
+      <td class="unit">${money(r)}<span> ${t('perUnit')}</span></td>
+      <td class="amount">${shopping ? button('received', 'check', t('received'), 'secondary', project.id + ':' + i) : `<span>${t('remaining')} </span>${amount}`}</td>
     </tr>`
     })
     .join('')
-  return `<div class="panel nomenclature"><table aria-label="Pièces pour ${esc(project.title)}">
-    <thead><tr><th scope="col">Référence</th><th scope="col">En stock / requis</th>
-    <th scope="col">À acheter</th><th scope="col">Prix unitaire</th><th scope="col">${shopping ? 'Réception' : 'À prévoir'}</th></tr></thead>
+  return `<div class="panel nomenclature"><table aria-label="${t('partsFor')} ${esc(project.title)}">
+    <thead><tr><th scope="col">${t('partName')}</th><th scope="col">${t('haveNeed')}</th>
+    <th scope="col">${t('buy')}</th><th scope="col">${t('unitPrice')}</th><th scope="col">${shopping ? t('delivery') : t('remaining')}</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`
 }
 const empty = (text, action = '') => `<div class="empty panel"><p>${text}</p>${action}</div>`
-const notes = (parts) =>
-  parts.some((p) => p.price == null)
-    ? '<small>* Les totaux excluent les prix non renseignés.</small>'
-    : ''
+const notes = (parts) => (parts.some((p) => p.price == null) ? `<small>${t('partial')}</small>` : '')
 function section() {
   const p = current,
     editable = p === versions[0]
@@ -272,26 +280,23 @@ function section() {
   if (tab === 'parts') {
     const parts = p.parts
     html = parts.length
-      ? `<div class="row spread metrics">${stock(p)}<span>Coût total <b>${budget(parts, (r) => r.need)}</b></span><span>Budget restant <b>${budget(parts, need)}</b></span></div>
+      ? `<div class="row spread metrics">${stock(p)}<span>${t('total')} <b>${budget(parts, (r) => r.need)}</b></span><span>${t('budget')} <b>${budget(parts, need)}</b></span></div>
    ${partsTable(p)}${notes(parts)}`
       : empty(
-          'Aucune pièce dans cette version',
-          editable ? button('addparts', 'plus', 'Ajouter des pièces', 'secondary') : '',
+          t('noPartsVersion'),
+          editable ? button('addparts', 'plus', t('addParts'), 'secondary') : '',
         )
   } else if (tab === 'files') {
     html = p.files.length
       ? `<div class="documents">${p.files
           .map(
             (f, i) => `<article class="panel document">
-   ${f.preview ? `<button data-a="view" data-val="${i}" class="thumb"><img src="${path(p, i)}" alt="Agrandir"></button>` : icon(f.kind === 'model' ? 'box' : 'file')}
-   <div><b>${esc(f.name)}</b><small>${f.kind === 'model' ? 'Modèle' : f.kind === 'photo' ? 'Photo' : 'Document'} · ${size(f.size)}</small></div>
-   <a aria-label="Télécharger ${esc(f.name)}" class="tool" download href="${path(p, i, 'original')}">${icon('download')}</a></article>`,
+   ${f.preview ? `<button data-a="view" data-val="${i}" class="thumb"><img src="${path(p, i)}" alt="${t('enlarge')}"></button>` : icon(f.kind === 'model' ? 'box' : 'file')}
+   <div><b>${esc(f.name)}</b><small>${f.kind === 'model' ? t('model') : f.kind === 'photo' ? 'Photo' : 'Document'} · ${size(f.size)}</small></div>
+   <a aria-label="${t('download')} ${esc(f.name)}" class="tool" download href="${path(p, i, 'original')}">${icon('download')}</a></article>`,
           )
           .join('')}</div>`
-      : empty(
-          'Aucun fichier dans cette version',
-          editable ? button('addfiles', 'upload', 'Joindre un fichier', 'secondary') : '',
-        )
+      : empty(t('noFiles'), editable ? button('addfiles', 'upload', t('attach'), 'secondary') : '')
   } else {
     html = `<div class="panel">${versions
       .map(
@@ -299,11 +304,11 @@ function section() {
           v,
           i,
         ) => `<div class="history" ${v === p ? 'aria-current="true"' : ''}><div class="v">v${v.rev}</div><div class="grow">
-   <b>${esc(v.tag || v.memo || (v.rev === 1 ? 'Création du projet' : 'Mise à jour'))}</b>
-   ${v.tag && v.memo ? `<p>${esc(v.memo)}</p>` : ''}
-   <small>${when(v.saved)} · ${plural(v.parts.length, 'référence')} · ${plural(v.files.length, 'fichier')}</small>
+   <b>${esc(v.tag || versionMemo(v) || (v.rev === 1 ? t('created') : t('updated')))}</b>
+   ${v.tag && v.memo ? `<p>${esc(versionMemo(v))}</p>` : ''}
+   <small>${when(v.saved)} · ${plural(v.parts.length, t('reference'))} · ${plural(v.files.length, t('file'))}</small>
    <div class="diff">${changes(v, versions[i + 1])}</div></div>
-   ${v === p ? '<span class="viewing">Affichée</span>' : button('revision', '', 'Consulter', 'secondary', i)}</div>`,
+   ${v === p ? `<span class="viewing">${t('viewing')}</span>` : button('revision', '', t('view'), 'secondary', i)}</div>`,
       )
       .join('')}</div>`
   }
@@ -312,17 +317,22 @@ function section() {
   }
   $('#section').innerHTML = html
 }
+function versionMemo(v) {
+  if (v.restored) return t('restoreMemo', v.restored)
+  if (Number.isInteger(v.received)) return t('receivedMemo', v.parts[v.received].name)
+  return v.memo
+}
 function changes(a, b) {
   if (!b) return ''
   const labels = {
-    title: 'Nom',
+    title: t('name'),
     kind: 'Type',
     style: 'Style',
-    stage: 'Étape',
+    stage: t('stage'),
     description: 'Description',
-    purpose: 'Utilité',
-    parts: 'Pièces',
-    files: 'Fichiers',
+    purpose: t('purpose'),
+    parts: t('parts'),
+    files: t('files'),
   }
   return Object.keys(labels)
     .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
@@ -334,17 +344,17 @@ function buying() {
     all = groups.flatMap((p) => p.parts.filter(need))
   go(
     'buy',
-    `<div class="heading"><h1>Liste d’achats</h1></div>` +
+    `<div class="heading"><h1>${t('shoppingList')}</h1></div>` +
       (groups.length
-        ? `<div class="metrics row spread"><span>${plural(total(all, need), 'pièce')} · ${plural(all.length, 'référence')} · ${plural(groups.length, 'projet')}</span><span>Budget restant <b>${budget(all, need)}</b></span></div>
- ${groups.map((p) => `<div class="shop"><div class="row spread">${button('open', 'box', p.title, 'back', p.id)}<b>${budget(p.parts, need)}</b></div>${partsTable(p, true)}</div>`).join('')}${notes(all)}<small>Les projets archivés sont exclus. « Reçu » complète le stock et crée une version.</small>`
-        : empty('Aucune pièce à acheter', button('home', 'arrow', 'Mes projets', 'secondary'))),
+        ? `<div class="metrics row spread"><span>${plural(total(all, need), t('part'))} · ${plural(all.length, t('reference'))} · ${plural(groups.length, t('project'))}</span><span>${t('budget')} <b>${budget(all, need)}</b></span></div>
+ ${groups.map((p) => `<div class="shop"><div class="row spread">${button('open', 'box', p.title, 'back', p.id)}<b>${budget(p.parts, need)}</b></div>${partsTable(p, true)}</div>`).join('')}${notes(all)}<small>${t('shopNote')}</small>`
+        : empty(t('nothingToBuy'), button('home', 'arrow', t('myProjects'), 'secondary'))),
   )
 }
 function lightbox(i) {
   const f = current.files[i]
-  modal.innerHTML = `<div class="row spread"><b>${esc(f.name)}</b>${tool('close', 'close', 'Fermer')}</div><img class="big" src="${path(current, i)}" alt="Aperçu">
- <a class="secondary" download href="${path(current, i, 'original')}">${icon('download')}Télécharger l’original</a>`
+  modal.innerHTML = `<div class="row spread"><b>${esc(f.name)}</b>${tool('close', 'close', t('close'))}</div><img class="big" src="${path(current, i)}" alt="${t('preview')}">
+ <a class="secondary" download href="${path(current, i, 'original')}">${icon('download')}${t('original')}</a>`
   modal.showModal()
 }
 
@@ -355,45 +365,70 @@ function edit(p, anchor) {
     files: p ? p.files.map((f, i) => ({ ...f, source: f.preview ? path(p, i) : '' })) : [],
   }
   dirty = false
+  renderEditor(p)
+  if (anchor) $(anchor).scrollIntoView()
+  if (anchor === '#partbox') addRow()
+}
+
+// A language change keeps the original form controls and pending uploads.
+function renderEditor(p, previous = null) {
+  const rows = previous
+    ? rowForm().repeat(previous.querySelectorAll('.partedit').length)
+    : p?.parts.map(rowForm).join('') || ''
   const custom = p && !kinds.includes(p.kind)
   go(
     'edit',
     `<form id="editor">
- <div class="heading"><h1>${p ? 'Modifier le projet' : 'Nouveau projet'}</h1>
+ <div class="heading"><h1>${p ? t('editProject') : t('newProject')}</h1>
  ${p ? `<span class="version">v${p.rev} → v${p.rev + 1}</span>` : ''}</div>
- <section class="panel formbox"><h2>Fiche du projet</h2><div class="fields">
- <label class="wide">Nom du projet *<input name="title" required maxlength="120" value="${esc(p?.title)}" placeholder="Boîtier Raspberry Pi 5"></label>
- <label>Type de projet<select id="kind" name="kind">${options(kinds, custom ? 'Autre' : p?.kind || 'Mixte')}</select></label>
- <label>Étape<select name="stage">${options(stages, p?.stage)}</select></label>
- <label class="wide" id="customrow" ${custom || p?.kind === 'Autre' ? '' : 'hidden'}>Type personnalisé<input name="custom" maxlength="60" placeholder="Ex. Robotique" value="${custom ? esc(p.kind) : ''}"></label>
- <label class="wide">Style<input name="style" maxlength="180" value="${esc(p?.style)}" placeholder="Compact, industriel, aluminium noir…"></label>
- <label class="wide">À quoi sert ce projet ?<textarea rows="2" name="purpose" maxlength="1000" placeholder="Protéger la carte et améliorer le refroidissement.">${esc(p?.purpose)}</textarea></label>
- <label class="wide">Description<textarea rows="4" name="description" maxlength="10000" placeholder="Dimensions, contraintes, étapes de fabrication…">${esc(p?.description)}</textarea></label></div></section>
- <section class="panel formbox" id="partbox"><div class="row spread"><h2>Pièces</h2>${button('part', 'plus', 'Ajouter une pièce', 'secondary')}</div>
- <p>Indique ce que tu as déjà. Les quantités manquantes apparaîtront dans Achats.</p>
- <div id="rows">${p?.parts.map(rowForm).join('') || ''}</div><div class="row spread" id="subtotal"></div></section>
- <section class="panel formbox" id="filebox"><h2>Photos, modèles et documents</h2>
- <p>La première photo sert de couverture. Tu peux aussi joindre tes plans FreeCAD, STEP, STL, KiCad, PDF ou ZIP.</p>
- <label class="drop" id="drop">${icon('upload')}<b>Choisir ou déposer des fichiers</b><small>64 Mio par fichier · 128 Mio par enregistrement</small><input type="file" id="uploads" multiple></label>
+ <section class="panel formbox"><h2>${t('details')}</h2><div class="fields">
+ <label class="wide">${t('projectName')} *<input name="title" required maxlength="120" value="${esc(p?.title)}" placeholder="${t('example')}"></label>
+ <label>${t('kind')}<select id="kind" name="kind">${options(kinds, custom ? 'Autre' : p?.kind || 'Mixte')}</select></label>
+ <label>${t('stage')}<select name="stage">${options(stages, p?.stage)}</select></label>
+ <label class="wide" id="customrow" ${custom || p?.kind === 'Autre' ? '' : 'hidden'}>${t('custom')}<input name="custom" maxlength="60" placeholder="${t('robotics')}" value="${custom ? esc(p.kind) : ''}"></label>
+ <label class="wide">Style<input name="style" maxlength="180" value="${esc(p?.style)}" placeholder="${t('styleHint')}"></label>
+ <label class="wide">${t('purposeLabel')}<textarea rows="2" name="purpose" maxlength="1000" placeholder="${t('purposeHint')}">${esc(p?.purpose)}</textarea></label>
+ <label class="wide">Description<textarea rows="4" name="description" maxlength="10000" placeholder="${t('descriptionHint')}">${esc(p?.description)}</textarea></label></div></section>
+ <section class="panel formbox" id="partbox"><div class="row spread"><h2>${t('parts')}</h2>${button('part', 'plus', t('addPart'), 'secondary')}</div>
+ <p>${t('partsHint')}</p>
+ <div id="rows">${rows}</div><div class="row spread" id="subtotal"></div></section>
+ <section class="panel formbox" id="filebox"><h2>${t('attachments')}</h2>
+ <p>${t('uploadsHint')}</p>
+ <label class="drop" id="drop">${icon('upload')}<b>${t('drop')}</b><small>${t('limits')}</small><input type="file" id="uploads" multiple></label>
  <div id="attachments"></div></section>
  <section class="panel formbox"><h2>Version ${draft.base + 1}</h2>
- <div class="fields"><label>Repère de version<input name="tag" maxlength="80" placeholder="Ex. Prototype B"></label>
- <label>Note de version<textarea name="memo" rows="2" maxlength="1000" placeholder="Ce qui change…"></textarea></label></div></section>
- <div id="actions"><div>${p ? button('delete', 'trash', 'Supprimer', 'danger') : ''}</div><div class="row">${button('cancel', '', 'Annuler', 'secondary')}<button type="submit" class="primary">${icon('check')}${p ? 'Enregistrer la version' : 'Créer le projet'}</button></div></div></form>`,
+ <div class="fields"><label>${t('tag')}<input name="tag" maxlength="80" placeholder="${t('tagHint')}"></label>
+ <label>${t('memo')}<textarea name="memo" rows="2" maxlength="1000" placeholder="${t('memoHint')}"></textarea></label></div></section>
+ <div id="actions"><div>${p ? button('delete', 'trash', t('delete'), 'danger') : ''}</div><div class="row">${button('cancel', '', t('cancel'), 'secondary')}<button type="submit" class="primary">${icon('check')}${p ? t('save') : t('createProject')}</button></div></div></form>`,
   )
+  if (previous) {
+    const controls = 'input, textarea, select'
+    const old = previous.querySelectorAll(controls)
+    $('#editor')
+      .querySelectorAll(controls)
+      .forEach((input, i) => {
+        const field = old[i]
+        if (input.tagName === 'SELECT') {
+          input.value = field.value
+        } else {
+          field.setCustomValidity('')
+          if (input.hasAttribute('placeholder')) field.placeholder = input.placeholder
+          input.replaceWith(field)
+        }
+      })
+    $('#customrow').hidden = $('#kind').value !== 'Autre'
+  }
   showFiles()
   summary()
-  if (anchor) $(anchor).scrollIntoView()
-  if (anchor === '#partbox') addRow()
 }
 function rowForm(r = { need: 1, have: 0, price: null }) {
-  return `<div class="partedit"><label class="partname">Pièce *<input required maxlength="160" data-k="name" placeholder="Vis M3 × 12" value="${esc(r.name)}"></label>
- <label>Requis<input type="number" min="1" max="99999" required data-k="need" value="${r.need}"></label>
- <label>En stock<input type="number" min="0" max="99999" required data-k="have" value="${r.have}"></label>
- <label>Prix unit. (€)<input type="number" min="0" max="999999.99" step="0.01" data-k="price" placeholder="—" value="${r.price === null ? '' : r.price / 100}"></label>
- ${tool('delpart', 'trash', 'Retirer la pièce')}
- <label class="url">Lien d’achat<input type="url" maxlength="2048" placeholder="https://…" data-k="url" value="${esc(r.url)}"></label>
- <div class="row"><small class="balance"></small>${button('have', '', 'Tout en stock', 'link')}</div></div>`
+  return `<div class="partedit"><label class="partname">${t('partLabel')} *<input required maxlength="160" data-k="name" placeholder="${t('screw')}" value="${esc(r.name)}"></label>
+ <label>${t('required')}<input type="number" min="1" max="99999" required data-k="need" value="${r.need}"></label>
+ <label>${t('stock')}<input type="number" min="0" max="99999" required data-k="have" value="${r.have}"></label>
+ <label>${t('price')}<input type="number" min="0" max="999999.99" step="0.01" data-k="price" placeholder="—" value="${r.price === null ? '' : r.price / 100}"></label>
+ ${tool('delpart', 'trash', t('removePart'))}
+ <label class="url">${t('purchase')}<input type="url" maxlength="2048" placeholder="https://…" data-k="url" value="${esc(r.url)}"></label>
+ <div class="row"><small class="balance"></small>${button('have', '', t('allStock'), 'link')}</div></div>`
 }
 function addRow() {
   $('#rows').insertAdjacentHTML('beforeend', rowForm())
@@ -411,32 +446,26 @@ function parts() {
       have: Number(value('have')),
       price: value('price') === '' ? null : Math.round(Number(value('price')) * 100),
     }
-    row.querySelector('.balance').textContent = need(r) ? need(r) + ' à acheter' : 'Au complet'
+    row.querySelector('.balance').textContent = need(r) ? need(r) + ' ' + t('toBuy') : t('complete')
     return r
   })
 }
 function summary() {
   const rows = parts()
   $('#subtotal').innerHTML = rows.length
-    ? `<span>Budget restant <b>${budget(rows, need)}</b></span>${notes(rows)}`
+    ? `<span>${t('budget')} <b>${budget(rows, need)}</b></span>${notes(rows)}`
     : ''
 }
 async function addFiles(incoming) {
   for (const file of incoming) {
     if (!file.size || file.size > 64 * 1048576) {
-      toast(file.name + ' · fichier vide ou supérieur à 64 Mio.', true)
+      toast(file.name + ' · ' + t('invalidFile'), true)
       continue
     }
     const previous = draft.files.findIndex((f) => f.name.toLowerCase() === file.name.toLowerCase())
     if (
       previous >= 0 &&
-      !(await confirmAction(
-        'Remplacer le fichier ?',
-        '« ' +
-          file.name +
-          ' » sera remplacé dans la nouvelle version. Les versions enregistrées restent intactes.',
-        'Remplacer',
-      ))
+      !(await confirmAction(t('replaceQuestion'), t('replaceNote', file.name), t('replace')))
     )
       continue
     const photo = /\.(jpg|jpeg|png|webp|heic|heif|avif)$/i.test(file.name)
@@ -469,9 +498,9 @@ function showFiles() {
     .map(
       (f, i) => `<div class="attachment row">
  ${f.source ? `<img src="${esc(f.source)}" alt="">` : icon('file')}
- <div class="grow"><b>${esc(f.name)}</b><small>${size(f.size)}${f === top ? ' · Couverture' : ''}</small></div>
- ${f.kind === 'photo' && f !== top ? tool('cover', 'star', 'Choisir comme couverture', i) : ''}
- ${tool('remove', 'close', 'Retirer le fichier', i)}</div>`,
+ <div class="grow"><b>${esc(f.name)}</b><small>${size(f.size)}${f === top ? ' · ' + t('cover') : ''}</small></div>
+ ${f.kind === 'photo' && f !== top ? tool('cover', 'star', t('setCover'), i) : ''}
+ ${tool('remove', 'close', t('removeFile'), i)}</div>`,
     )
     .join('')
 }
@@ -485,8 +514,7 @@ function payload(data) {
       }
       return { name: f.name, key: f.key }
     })
-  if (total(data.files, (f) => f.file?.size || 0) >= 128 * 1048576)
-    throw Error('Enregistre tes fichiers en plusieurs fois (128 Mio par envoi).')
+  if (total(data.files, (f) => f.file?.size || 0) >= 128 * 1048576) throw Error(t('split'))
   form.append('data', JSON.stringify({ ...data, files }))
   return form
 }
@@ -499,7 +527,7 @@ async function save(form) {
   const action = form.querySelector('button[type=submit]')
   const old = action.innerHTML
   try {
-    action.textContent = 'Enregistrement…'
+    action.textContent = t('saving')
     form.inert = true
     const p = await request(api + (draft.id ? '/' + draft.id : ''), {
       method: 'POST',
@@ -512,7 +540,7 @@ async function save(form) {
     current = p
     tab = 'parts'
     detail()
-    toast('Version ' + p.rev + ' enregistrée')
+    toast(t('saved', p.rev))
   } finally {
     form.inert = false
     action.innerHTML = old
@@ -527,7 +555,24 @@ async function refresh() {
   projects = await request(api)
   home()
 }
+function switchLanguage(code) {
+  if (code === language || !['fr', 'en'].includes(code)) return
+  const top = window.scrollY
+  language = code
+  document.documentElement.lang = code
+  try {
+    localStorage.setItem('makerbase.language', code)
+  } catch {}
+  if (page === 'edit') renderEditor(draft.id ? current : null, $('#editor'))
+  else if (page === 'detail') detail()
+  else if (page === 'buy') buying()
+  else home()
+  window.scrollTo(0, top)
+  $(`.languages [data-val="${code}"]`).focus({ preventScroll: true })
+}
 async function act(a, v, b) {
+  if (a === 'language') return switchLanguage(v)
+
   if (a === 'theme') {
     dark = !dark
     theme()
@@ -538,15 +583,7 @@ async function act(a, v, b) {
     return
   }
   if (page === 'edit' && ['home', 'buy', 'cancel'].includes(a)) {
-    if (
-      dirty &&
-      !(await confirmAction(
-        'Quitter le projet ?',
-        'Les modifications non enregistrées seront perdues.',
-        'Quitter',
-      ))
-    )
-      return
+    if (dirty && !(await confirmAction(t('leaveQuestion'), t('lose'), t('leave')))) return
     const existing = draft.id
     discard()
     if (a === 'cancel') {
@@ -607,12 +644,7 @@ async function act(a, v, b) {
       modal.close()
       break
     case 'restore':
-      warn(
-        'Restaurer la version ' + current.rev + ' ?',
-        'Une nouvelle version reprendra toute la fiche, les pièces et les fichiers de cette version. Les autres versions resteront disponibles.',
-        'confirmrestore',
-        'Restaurer',
-      )
+      warn(t('restoreQuestion', current.rev), t('restoreNote'), 'confirmrestore', t('restore'))
       break
     case 'confirmrestore': {
       const p = await json(api + '/' + current.id + '/restore/' + current.rev, { base: versions[0].rev })
@@ -622,7 +654,7 @@ async function act(a, v, b) {
       current = p
       tab = 'versions'
       detail()
-      toast('Version restaurée en v' + p.rev)
+      toast(t('restored', p.rev))
       break
     }
     case 'part':
@@ -635,7 +667,9 @@ async function act(a, v, b) {
       break
     case 'have': {
       const row = b.closest('.partedit')
-      row.querySelector('[data-k=have]').value = row.querySelector('[data-k=need]').value
+      const have = row.querySelector('[data-k=have]')
+      have.value = row.querySelector('[data-k=need]').value
+      have.setCustomValidity('')
       dirty = true
       summary()
       break
@@ -656,15 +690,10 @@ async function act(a, v, b) {
         r = p.parts[index]
       focusProject = { p, index }
       warn(
-        'Confirmer la réception ?',
-        esc(p.title) +
-          ' · ' +
-          need(r) +
-          ' × ' +
-          esc(r.name) +
-          '. Le stock sera mis à jour dans une nouvelle version.',
+        t('confirmDelivery'),
+        esc(p.title) + ' · ' + need(r) + ' × ' + esc(r.name) + '. ' + t('deliveryNote'),
         'confirmreceived',
-        'Confirmer',
+        t('confirm'),
       )
       break
     }
@@ -677,24 +706,25 @@ async function act(a, v, b) {
           ...p,
           base: p.rev,
           tag: '',
-          memo: 'Réception · ' + rows[index].name,
+          received: Number(index),
+          memo: '',
           parts: rows,
         }),
       })
       updated(next)
       modal.close()
       buying()
-      toast('Stock mis à jour')
+      toast(t('stockUpdated'))
       break
     }
     case 'delete':
       openDialog(
-        `<h2>Supprimer le projet ?</h2><p>Toutes les versions et leurs fichiers seront supprimés définitivement. Pour les conserver, choisis plutôt l’étape « Archivé ».</p><label>Recopie « ${esc(current.title)} »<input id="confirmname"></label><div class="row end">${button('close', '', 'Annuler', 'secondary')}${button('confirmdelete', 'trash', 'Supprimer', 'danger')}</div>`,
+        `<h2>${t('deleteQuestion')}</h2><p>${t('deleteNote')}</p><label>${esc(t('enter', current.title))}<input id="confirmname"></label><div class="row end">${button('close', '', t('cancel'), 'secondary')}${button('confirmdelete', 'trash', t('delete'), 'danger')}</div>`,
       )
       break
     case 'confirmdelete':
       if ($('#confirmname').value !== current.title) {
-        $('#confirmname').setCustomValidity('Recopie le nom exact du projet.')
+        $('#confirmname').setCustomValidity(t('exactName'))
         $('#confirmname').reportValidity()
         return
       }
@@ -703,7 +733,7 @@ async function act(a, v, b) {
       discard()
       projects = projects.filter((p) => p.id !== current.id)
       home()
-      toast('Projet supprimé')
+      toast(t('projectDeleted'))
       break
   }
 }
@@ -713,10 +743,7 @@ async function perform(fn) {
   try {
     await fn()
   } catch (err) {
-    const text =
-      err instanceof TypeError
-        ? 'Connexion interrompue. Vérifie l’état du projet avant de réessayer.'
-        : err.message
+    const text = err instanceof TypeError ? t('network') : err.message
     if (modal.open) modal.close()
     toast(text, true)
   } finally {
@@ -731,7 +758,24 @@ document.addEventListener('submit', (e) => {
   e.preventDefault()
   perform(() => save(e.target))
 })
+document.addEventListener(
+  'invalid',
+  (e) => {
+    const field = e.target
+    if (!field.closest('#editor')) return
+    const code = field.validity.valueMissing
+      ? 'fillRequired'
+      : field.type === 'number'
+        ? 'invalidNumber'
+        : field.type === 'url'
+          ? 'invalidLink'
+          : 'invalidInput'
+    field.setCustomValidity(t(code))
+  },
+  true,
+)
 document.addEventListener('input', (e) => {
+  if (e.target.closest('#editor')) e.target.setCustomValidity('')
   if (e.target.id === 'query') {
     search = e.target.value
     results()

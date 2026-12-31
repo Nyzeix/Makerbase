@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ language }}" data-terms='{{ terms | tojson }}'>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,13 +7,14 @@
     <link rel="icon" href="web/mark.svg" />
     <link rel="stylesheet" href="web/style.css" />
     <script defer src="web/art.js"></script>
+    <script defer src="web/i18n.js"></script>
     <script defer src="web/app.js"></script>
   </head>
   <body>
     <header id="head"></header>
-    <main><p>Ouverture de l’atelier…</p></main>
+    <main><p>{{ 'Opening your workshop…' if language == 'en' else 'Ouverture de l’atelier…' }}</p></main>
     <dialog id="modal"></dialog>
     <div id="toast" role="status" hidden></div>
-    <noscript>Active JavaScript pour ouvrir Makerbase.</noscript>
+    <noscript>{{ 'Enable JavaScript to open Makerbase.' if language == 'en' else 'Active JavaScript pour ouvrir Makerbase.' }}</noscript>
   </body>
 </html>

@@ -235,6 +235,30 @@ main {
   letter-spacing: -0.02em;
   gap: 12px;
 }
+.languages {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  margin-left: auto;
+  background: var(--card);
+}
+.languages button {
+  min-width: 36px;
+  height: 32px;
+  color: var(--sub);
+  font:
+    500 13px/20px Mono,
+    monospace;
+  border-radius: 4px;
+}
+.languages button:is(:hover, [aria-pressed='true']) {
+  color: var(--blue);
+  background: var(--tint);
+}
+.bar nav {
+  margin-left: auto;
+}
 nav,
 .tabs {
   align-self: stretch;
@@ -451,8 +475,7 @@ textarea::placeholder {
   width: 100%;
   aspect-ratio: 1.84;
 }
-/* Les trois traits se superposent tous les 5 et 10 carreaux.
-   Le pas en pixels garde les lignes nettes, indépendamment de la taille du projet. */
+/* Reinforce every fifth and tenth line. A fixed pixel step keeps the grid sharp. */
 body,
 .plan {
   --fine: rgb(var(--ruling) / var(--grid-light));
@@ -477,7 +500,7 @@ body,
   --grid-light: 0.085;
   --grid-medium: 0.085;
   --grid-strong: 0.055;
-  /* Le papier et le filet partagent le même retrait. Le cartouche ferme le bas. */
+  /* Use the same inset for paper and frame. The title block closes the bottom. */
   --plan-inset: 8px 8px 0;
   padding: var(--plan-inset);
   background-clip: content-box;
@@ -556,8 +579,7 @@ body,
   background: var(--raised);
 }
 
-/* Cartouche du plan. La phase et la révision restent côte à côte,
-   même lorsque la photo remplace le dessin de la catégorie. */
+/* Keep stage and version together below the drawing or photo. */
 .cartouche {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1231,9 +1253,18 @@ dialog:has(.big) {
     grid-column: 2;
     gap: 4px;
   }
-  nav {
+  .bar nav {
     grid-column: 1/-1;
+    grid-row: 2;
+    margin-left: 0;
+    justify-self: start;
     height: 44px;
+    gap: 16px;
+  }
+  .languages {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
   }
   .brand {
     justify-self: start;
@@ -1574,6 +1605,16 @@ dialog:has(.big) {
   }
   .bar :is(.primary, .secondary) svg {
     display: none;
+  }
+  .bar nav {
+    gap: 12px;
+  }
+  .bar nav button {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .languages button {
+    min-width: 32px;
   }
   .bar .tool {
     width: 32px;

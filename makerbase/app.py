@@ -1,4 +1,4 @@
-"""Makerbase. Une transaction pour la fiche, ses pièces et tous ses documents."""
+"""Save the project, parts and documents in one transaction."""
 import csv
 import io
 import json
@@ -10,9 +10,10 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, g, jsonify, request, send_file
+from flask import Flask, g, jsonify, request, send_file, render_template
 from werkzeug.exceptions import HTTPException
 
+from i18n import KINDS, STAGES, LANGUAGES, default_language, export_record, message
 from atelier import Invalid, MIB, attachments, field, number, project
 
 SCHEMA = """
@@ -43,17 +44,17 @@ def get(pid, rev=None):
     row = (database().execute(query + " ORDER BY rev DESC LIMIT 1", (pid,)) if rev is None
            else database().execute(query + " AND rev=?", (pid, rev))).fetchone()
     if not row:
-        raise Invalid("Projet ou version introuvable.", 404)
+        raise Invalid("missingProject", 404)
     return json.loads(row[0])
 
 
 def begin(pid, payload):
     if not isinstance(payload, dict):
-        raise Invalid("Fiche invalide.")
+        raise Invalid("invalidRecord")
     database().execute("BEGIN IMMEDIATE")
     before = get(pid) if pid else {"rev": 0}
     if number(payload.get("base"), 0, 2**31 - 1) != before["rev"]:
-        raise Invalid("Une version plus récente existe. Rouvre le projet avant d’enregistrer.", 409)
+        raise Invalid("conflict", 409)
     return before
 
 
@@ -68,15 +69,18 @@ def snapshot(pid, base, data):
     return jsonify(data), 201
 
 
-def bom(data):
+def bom(data, english):
     out = io.StringIO()
-    writer = csv.writer(out, delimiter=";")
-    writer.writerow(["Pièce", "Nécessaire", "En stock", "À acheter", "Prix unitaire EUR", "Lien"])
+    writer = csv.writer(out, delimiter="," if english else ";")
+    writer.writerow(["Part", "Required", "In stock", "To buy", "Unit price EUR", "Link"] if english else
+                    ["Pièce", "Nécessaire", "En stock", "À acheter", "Prix unitaire EUR", "Lien"])
     for p in data["parts"]:
         name = p["name"]
         if name.startswith(("=", "+", "-", "@")):
             name = "'" + name
-        price = "" if p["price"] is None else f'{p["price"]/100:.2f}'.replace(".", ",")
+        price = "" if p["price"] is None else f'{p["price"]/100:.2f}'
+        if not english:
+            price = price.replace(".", ",")
         writer.writerow([name, p["need"], p["have"], max(0, p["need"]-p["have"]), price, p["url"]])
     return out.getvalue().encode("utf-8-sig")
 
@@ -84,6 +88,7 @@ def bom(data):
 def create_app(folder, source="172.30.32.2"):
     app = Flask(__name__, static_folder="web", static_url_path="/web")
     app.config.update(MAX_CONTENT_LENGTH=128*MIB, MAX_FORM_MEMORY_SIZE=2*MIB, MAX_FORM_PARTS=85)
+    language = default_language(folder)
     path = Path(folder) / "atelier.sqlite3"
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db:
@@ -91,10 +96,12 @@ def create_app(folder, source="172.30.32.2"):
 
     @app.before_request
     def ingress():
+        requested = request.headers.get("X-Makerbase-Language", request.args.get("lang"))
+        g.language = requested if requested in LANGUAGES else language
         if request.remote_addr != source:
-            raise Invalid("Accès réservé à Home Assistant.", 403)
+            raise Invalid("ingress", 403)
         if request.method not in ("GET", "HEAD") and request.headers.get("X-Makerbase") != "1":
-            raise Invalid("Requête refusée.", 403)
+            raise Invalid("denied", 403)
         g.path = path
 
     @app.after_request
@@ -110,21 +117,21 @@ def create_app(folder, source="172.30.32.2"):
     @app.teardown_appcontext
     def close(_):
         if "db" in g:
-            g.db.close()  # Annule aussi tout enregistrement incomplet.
+            g.db.close()  # Closing the connection also rolls back incomplete writes.
 
     @app.errorhandler(Exception)
     def error(exc):
         if isinstance(exc, Invalid):
-            return jsonify(error=str(exc)), exc.status
+            return jsonify(error=message(exc.code, g.language, **exc.values)), exc.status
         if isinstance(exc, HTTPException):
-            message = "Envoi trop volumineux (128 Mio par sauvegarde)." if exc.code == 413 else "Requête invalide."
-            return jsonify(error=message), exc.code
-        app.logger.error("Erreur interne (%s)", type(exc).__name__)
-        return jsonify(error="Échec du traitement. Vérifie l’espace disponible et réessaie."), 500
+            code = "large" if exc.code == 413 else "request"
+            return jsonify(error=message(code, g.language)), exc.code
+        app.logger.error("Internal error (%s)", type(exc).__name__)
+        return jsonify(error=message("internal", g.language)), 500
 
     @app.get("/")
     def index():
-        return app.send_static_file("index.html")
+        return render_template("index.html", language=language, terms={"kinds": KINDS, "stages": STAGES})
 
     @app.get("/api/projects")
     def projects():
@@ -138,9 +145,12 @@ def create_app(folder, source="172.30.32.2"):
         try:
             raw = json.loads(request.form["data"])
         except (ValueError, KeyError) as exc:
-            raise Invalid("Données de projet invalides.") from exc
+            raise Invalid("invalidData") from exc
         before = begin(pid, raw)
         data = project(raw)
+        if "received" in raw:
+            index = number(raw["received"], 0, len(data["parts"]) - 1)
+            data.update(received=index, memo=message("received", g.language, name=data["parts"][index]["name"]))
         data["files"] = attachments(database(), raw, before, request.files.getlist("files"))
         return snapshot(pid or uuid.uuid4().hex, before["rev"], data)
 
@@ -153,7 +163,8 @@ def create_app(folder, source="172.30.32.2"):
     def restore(pid, rev):
         before = begin(pid, request.get_json())
         data = get(pid, rev)
-        data.update(tag="", memo=f"Restauration de la version {rev}", restored=rev)
+        data.pop("received", None)
+        data.update(tag="", memo=message("restore", g.language, rev=rev), restored=rev)
         return snapshot(pid, before["rev"], data)
 
     @app.delete("/api/projects/<pid>")
@@ -161,7 +172,7 @@ def create_app(folder, source="172.30.32.2"):
         raw = request.get_json()
         current = begin(pid, raw)
         if field(raw, "title", 120) != current["title"]:
-            raise Invalid("Le nom saisi ne correspond pas au projet.")
+            raise Invalid("wrongName")
         db = database()
         db.execute("DELETE FROM revisions WHERE pid=?", (pid,))
         db.execute("DELETE FROM blobs WHERE NOT EXISTS (SELECT 1 FROM links WHERE links.key=blobs.key)")
@@ -172,28 +183,30 @@ def create_app(folder, source="172.30.32.2"):
     def download(pid, rev, i, mode):
         data = get(pid, rev)
         if i >= len(data["files"]) or mode not in ("preview", "original"):
-            raise Invalid("Fichier absent.", 404)
+            raise Invalid("fileMissing", 404)
         item = data["files"][i]
         preview = mode == "preview"
         column = "preview" if preview else "content"
         row = database().execute(f"SELECT {column} FROM blobs WHERE key=?", (item["key"],)).fetchone()
         if not row or not row[0]:
-            raise Invalid("Aperçu indisponible.", 404)
+            raise Invalid("noPreview", 404)
         return send_file(io.BytesIO(row[0]), mimetype="image/jpeg" if preview else "application/octet-stream",
-                         as_attachment=not preview, download_name="apercu.jpg" if preview else item["name"])
+                         as_attachment=not preview, download_name=("preview.jpg" if g.language == "en" else "apercu.jpg") if preview else item["name"])
 
     @app.get("/api/projects/<pid>/<int:rev>/export")
     def export(pid, rev):
         db = database()
         db.execute("BEGIN")
         data = get(pid, rev)
+        english = g.language == "en"
         out = tempfile.SpooledTemporaryFile(max_size=4*MIB)
         with zipfile.ZipFile(out, "w") as archive:
-            archive.writestr("projet.json", json.dumps(data, ensure_ascii=False, indent=2))
-            archive.writestr("pieces.csv", bom(data))
+            archive.writestr("project.json" if english else "projet.json",
+                             json.dumps(export_record(data, g.language), ensure_ascii=False, indent=2))
+            archive.writestr("parts.csv" if english else "pieces.csv", bom(data, english))
             for item in data["files"]:
                 raw, = db.execute("SELECT content FROM blobs WHERE key=?", (item["key"],)).fetchone()
-                archive.writestr("fichiers/" + item["name"], raw)
+                archive.writestr(("files/" if english else "fichiers/") + item["name"], raw)
         out.seek(0)
         db.commit()
         return send_file(out, mimetype="application/zip", as_attachment=True,

@@ -146,7 +146,57 @@ class MakerbaseTest(unittest.TestCase):
         self.assertEqual(a["files"], b["files"])
         self.send(dict(a, base=0), status=400)
 
-    @unittest.skipUnless("HEIF" in Image.SAVE, "Codec HEIC présent dans l’image Docker")
+    def test_language_option_and_request_override(self):
+        options = Path(self.folder) / "options.json"
+        for value in ("{}", "null", "bad", '{"language":"it"}', '{"language":"fr"}'):
+            options.write_text(value)
+            self.restart()
+            self.assertIn(b'<html lang="fr"', self.client.get("/").data)
+        options.write_text('{"language":"en"}')
+        self.restart()
+        self.assertIn(b'<html lang="en"', self.client.get("/").data)
+        url = ROOT + "/missing/1/export"
+        self.assertEqual(self.client.get(url).json["error"], "Project or version not found.")
+        self.assertEqual(self.client.get(url + "?lang=fr").json["error"], "Projet ou version introuvable.")
+        headers = dict(HEADERS, **{"X-Makerbase-Language": "fr"})
+        r = self.client.post(ROOT, headers=headers, data={"data": "bad"})
+        self.assertEqual(r.json["error"], "Données de projet invalides.")
+        error = self.send(dict(fixture(), title=""), status=400)
+        self.assertIn("required fields", error["error"])
+        self.assertIn("120 characters", self.send(dict(fixture(), title="x"*121), status=400)["error"])
+        self.assertIn("Unsupported", self.send(fixture(), [("bad.exe", b"test")], status=400)["error"])
+
+    def test_english_export_keeps_originals(self):
+        a = self.send(dict(fixture(), stage="Assemblage", memo="Bonjour"), [("pi.FCStd", b"model")])
+        url = ROOT + "/" + a["id"]
+        with self.client.get(url + "/1/export?lang=en") as r:
+            with zipfile.ZipFile(io.BytesIO(r.data)) as z:
+                data = json.loads(z.read("project.json"))
+                self.assertEqual(data, dict(a, kind="Mixed", stage="Assembly"))
+                csv_data = z.read("parts.csv").decode("utf-8-sig")
+                self.assertIn("Part,Required,In stock,To buy,Unit price EUR,Link", csv_data)
+                self.assertIn("Vis M3,8,6,2,0.20,", csv_data)
+                self.assertEqual(z.read("files/pi.FCStd"), b"model")
+        self.assertEqual(self.client.get(ROOT).json, [a])
+        custom = self.send(dict(fixture(), kind="Conception"))
+        with self.client.get(ROOT + "/" + custom["id"] + "/1/export?lang=en") as r:
+            with zipfile.ZipFile(io.BytesIO(r.data)) as z:
+                self.assertEqual(json.loads(z.read("project.json"))["kind"], "Conception")
+
+    def test_automatic_notes_follow_language(self):
+        a = self.send(fixture())
+        url = ROOT + "/" + a["id"]
+        b = self.send(dict(a, base=1, received=0, parts=[dict(a["parts"][0], have=8)]), url=url)
+        self.assertEqual(b["memo"], "Réception · Vis M3")
+        with self.client.get(url + "/2/export?lang=en") as r:
+            with zipfile.ZipFile(io.BytesIO(r.data)) as z:
+                self.assertEqual(json.loads(z.read("project.json"))["memo"], "Received · Vis M3")
+        restored = self.client.post(url + "/restore/2?lang=en", headers=HEADERS, json={"base": 2}).json
+        self.assertEqual(restored["memo"], "Restored version 2")
+        self.assertNotIn("received", restored)
+        self.assertEqual(self.client.get(url+"/history").json, [restored, b, a])
+
+    @unittest.skipUnless("HEIF" in Image.SAVE, "HEIC codec supplied by the Docker image")
     def test_iphone_picture(self):
         self.assertTrue(self.send(fixture(), [("test.heic", picture("HEIF"))])["files"][0]["preview"])
 

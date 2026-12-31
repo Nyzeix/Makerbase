@@ -1,7 +1,7 @@
 name: Makerbase
 version: "1.0.3"
 slug: makerbase
-description: "Projets d’atelier, pièces à acheter, photos, plans FreeCAD et historique des versions."
+description: "Track workshop projects, parts, purchases, photos, FreeCAD models and revisions."
 url: https://github.com/Nyzeix/Makerbase
 arch:
   - aarch64
@@ -14,5 +14,7 @@ panel_title: Makerbase
 panel_icon: mdi:cube-outline
 panel_admin: true
 backup: cold
-options: {}
-schema: {}
+options:
+  language: fr
+schema:
+  language: "list(fr|en)"

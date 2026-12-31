@@ -1,0 +1,4 @@
+configuration:
+  language:
+    name: Default language
+    description: Choose French (fr) or English (en). Restart Makerbase to apply the default. FR and EN in the app override it for this browser.

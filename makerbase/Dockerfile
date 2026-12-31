@@ -4,5 +4,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 COPY *.py ./
+COPY templates ./templates
 COPY web ./web
 CMD ["python", "server.py"]
