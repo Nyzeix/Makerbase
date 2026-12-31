@@ -1,5 +1,12 @@
 # Historique
 
+## 1.0.2
+
+- Papier millimétré ivoire à traits bistre en thème clair et bleu de Prusse en thème sombre.
+- Planches de dessin au premier démarrage et pour les projets sans photo. Vues en coupe du moyeu, pistes électroniques et vues du boîtier en complément de l’éclaté.
+- Fond uni pour les zones de saisie, les photos et les tableaux. Le quadrillage et les dessins fonctionnent hors ligne.
+- Même application, aucun changement des données ni des sauvegardes.
+
 ## 1.0.1
 
 - Identité « Carnet de fabrication » en thèmes clair et sombre.

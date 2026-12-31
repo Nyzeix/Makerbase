@@ -46,8 +46,62 @@ const kinds = [
 ]
 const kindIcon = (k) => ['chip', 'tool', 'layers', 'box', 'grid', 'tool'][kinds.indexOf(k)] || 'box'
 
-// Projection axonométrique, les cotes sont décoratives.
-function drawing(kind) {
+// Vues secondaires au trait. Aucun identifiant SVG partagé entre les fiches.
+// Les axes et les coupes servent à reconnaître une famille de projets.
+function detailViews({ gear, board }) {
+  const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
+  if (gear) {
+    // Coupe du moyeu et vue de face, avec cercle primitif et axe de rotation.
+    const side = `<path fill="var(--pale)" d="M5-15H10V-9H13V-5H31V6H20V10H5Z"/>
+      <path d="M5-10l5-5M5-5l5-5M5 0l8-8M5 5l10-10M5 10 20-5M10 10 25-5M15 10 30-5M20 10 31-1M29 6l2-2" stroke-width=".58"/>`
+    const front = repeat(
+      18,
+      (i) => `<path transform="rotate(${i * 20})" d="M-2.8-21.32-1.6-25H1.6L2.8-21.32 4.66-20.99"/>`,
+    )
+    return `<g transform="translate(62 50)">
+      ${side}<g transform="scale(-1 1)">${side}</g>
+      <path d="M0-22v40M-38 0h76" stroke-dasharray="9 3 2 3"/>
+      <path d="M-31 10v12M31 10v12M-31 18h62m-64 2 4-4m58 4 4-4"/>
+    </g>
+    <g transform="translate(301 155)">
+      ${front}
+      <circle r="23" stroke-dasharray="6 2 1 2" stroke-width=".55"/>
+      <circle r="18"/><circle r="9"/><circle r="4"/>
+      ${repeat(8, (i) => `<circle transform="rotate(${i * 45})" cx="13.5" r="2.3"/>`)}
+      <path d="M-34 0H34M0-34v68" stroke-dasharray="10 3 2 3"/>
+    </g>`
+  }
+  if (board) {
+    // Filtre RC, boîtier à broches et repère de la première broche.
+    return `<g transform="translate(26 39)">
+      <path d="M4 0h12v-4h21v8H16V0M37 0h29M51 0v15m-9 0h18m-18 5h18m-9 0v12m-9 0h18m-15 4h12m-9 4h6"/>
+      <circle cx="2" r="2"/><circle cx="68" r="2"/><circle cx="51" r="1.6" fill="currentColor"/>
+    </g>
+    <g transform="translate(302 161)">
+      <rect x="-16" y="-16" width="32" height="32" fill="var(--pale)"/>
+      <path d="M-10-12h22v24h-24v-22Z"/>
+      <circle cx="-7" cy="-7" r="1.5" fill="currentColor"/>
+      ${repeat(4, (i) => `<g transform="rotate(${90 * i})">${repeat(6, (j) => `<path d="M${-13 + j * 4.8} -16v-7h2v7"/>`)}</g>`)}
+      <path d="M-29-24h-6v48h6m-9-24h6M-24 29v4h48v-4"/>
+    </g>`
+  }
+  // Couvercle et face des connecteurs, en projection orthogonale.
+  return `<g transform="translate(51 50) scale(.9)">
+    <rect x="-31" y="-20" width="62" height="40" rx="1" fill="var(--paper)"/>
+    ${repeat(4, (i) => `<circle cx="${i % 2 ? 26 : -26}" cy="${i < 2 ? -15 : 15}" r="1.6"/>`)}
+    ${repeat(9, (i) => `<path d="M${i * 4 - 17} -10h1.7v20h-1.7z"/>`)}
+    <path d="M-39 0h78M0-27v54" stroke-dasharray="9 3 2 3"/>
+    <path d="M-31 24v8M31 24v8M-31 28h62m-64 2 4-4m58 4 4-4"/>
+  </g>
+  <g transform="translate(282 151) scale(.9)">
+    <path fill="var(--pale)" d="M0 0h60v27H0z"/>
+    <path d="M0 4h60M0 22h60M0 32v7m60-7v7M0 36h60m-62 2 4-4m56 4 4-4"/>
+    ${repeat(3, (i) => `<path transform="translate(${i * 18} 0)" d="M5 8h14v11H5zM7 11h10v5H7z"/>`)}
+  </g>`
+}
+
+// Projection axonométrique. Les dessins ne sont pas à l’échelle.
+function drawing(kind, study = false) {
   const idx = kinds.indexOf(kind),
     board = idx === 0 || idx === 4,
     gear = idx === 1,
@@ -105,8 +159,16 @@ function drawing(kind) {
       oval(0, 0, z + h, r, white)
     )
   }
-  const frame = kit ? '0 3 360 216' : '0 12 360 196'
-  let s = `<svg aria-hidden="true" class="diagram" viewBox="${frame}" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"><g opacity=".43" stroke-dasharray="4 4" stroke-width=".8">${line([-134, 0], [134, 0]) + line([0, -134], [0, 134])}<path d="M180 11v182"/></g>`
+  let s = `<svg aria-hidden="true" class="diagram${study ? ' study' : ''}" viewBox="0 0 360 216" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round">
+    <g opacity=".47" stroke-width=".8" stroke-dasharray="14 3 2 3">
+      ${line([-96, 0], [96, 0]) + line([0, -145], [0, 145])}
+      <path d="M180 15v186"/>
+    </g>
+    <g stroke-width=".8" opacity=".65">
+      <path d="M21 112h12m-6-6v12M327 112h12m-6-6v12"/>
+      <circle cx="27" cy="112" r="3.5"/><circle cx="333" cy="112" r="3.5"/>
+    </g>`
+  if (!study) s += `<g class="detail" stroke-width="1">${detailViews({ gear, board })}</g>`
   if (gear) {
     const teeth = Array.from({ length: 72 }, (_, i) => {
       const a = (i * Math.PI) / 36,
@@ -136,8 +198,13 @@ function drawing(kind) {
       s += oval(33 * Math.cos(a), 33 * Math.sin(a), 9, 6, shade)
     }
     s += cylinder(9, 24, 16) + cylinder(25, 18, 8) + oval(0, 0, 33, 11, ink) + oval(0, 0, 33, 8, shade)
-    s +=
-      '<path d="M105 64 68 42H30m144 50 61-55h39M95 158h170M95 135v30m170-30v30m-174-3 8-8m162 8 8-8" opacity=".65"/>'
+    s += `<g stroke-width=".9">
+       <path d="M180 32v93" stroke-dasharray="14 3 2 3"/>
+       <ellipse cx="180" cy="79" rx="14" ry="6.7" stroke="var(--copper)" stroke-width="1.8"/>
+       <path d="M157 79h46" stroke-dasharray="14 3 2 3"/>
+       <path d="M99 142v43m162-43v43M99 180h162"/>
+       <path fill="currentColor" d="M99 180l8-1.5v3zM261 180l-8-1.5v3z"/>
+    </g>`
   } else {
     const z = kit ? -5 : board ? 1 : -21
     if (kit) {
@@ -158,14 +225,26 @@ function drawing(kind) {
     s += prism(-55, -35, z, 110, 70, 6, pale)
     for (const x of [-48, 48]) for (const y of [-28, 28]) s += oval(x, y, z + 6, 3, white)
     if (kit || board) {
+      const face = z + 6
+      s += '<g stroke="var(--copper)" stroke-width="1">'
       for (let i = 0; i < 8; i++) {
-        let x = -11 + i * 3.4
+        const x = -11 + i * 3.4,
+          y = 15 + i
         s +=
-          line([x, 10, z + 6], [x, 14 + i, z + 6], [x + 8, 22 + i, z + 6]) +
-          line([x, -8, z + 6], [x, -24, z + 6])
-        s += prism(-16, -11 + i * 3, z + 6, 32, 1, 2)
+          line([x, 10, face], [x, y, face], [x + 8, y + 8, face]) +
+          oval(x + 8, y + 8, face, 1.3, white) +
+          line([x, -8, face], [x, -24, face])
       }
+      for (let i = 0; i < 4; i++) {
+        const y = -7 + i * 4
+        s +=
+          line([12, y, face], [21, y, face], [27, y - 6, face], [36, y - 6, face]) +
+          line([-12, y, face], [-21, y, face], [-28, y + 7, face], [-34, y + 7, face])
+      }
+      s += '</g>'
+      for (let i = 0; i < 8; i++) s += prism(-16, -11 + i * 3, face, 32, 1, 2)
       s += prism(-13, -12, z + 8, 26, 25, 5, shade) + prism(-9, -8, z + 13, 18, 17, 1)
+      s += oval(-6, -5, z + 14, 1.4, ink)
       s += prism(-40, -31, z + 6, 72, 8, 6, ink)
       for (let i = 0; i < 17; i++) s += prism(-38 + i * 4, -29, z + 12, 1, 2, 6)
       for (let i = 0; i < 3; i++)
@@ -180,7 +259,7 @@ function drawing(kind) {
       for (let i = 0; i < 9; i++) s += prism(-32 + i * 8, -18, top + 6, 3, 36, 0, shade)
       for (const x of [-49, 49]) for (const y of [-29, 29]) s += oval(x, y, top + 6, 2, pale)
     }
-    s += `<g opacity=".72">${line([-55, 43, z], [-55, 64, z]) + line([55, 43, z], [55, 64, z]) + line([-59, 55, z], [59, 55, z]) + line([62, 35, z], [83, 35, z]) + line([62, -35, z], [83, -35, z]) + line([74, -39, z], [74, 39, z])}</g>`
+    s += `<g opacity=".78" stroke-width=".9">${line([-55, 43, z], [-55, 64, z]) + line([55, 43, z], [55, 64, z]) + line([-59, 55, z], [59, 55, z]) + line([62, 35, z], [83, 35, z]) + line([62, -35, z], [83, -35, z]) + line([74, -39, z], [74, 39, z])}</g>`
   }
-  return s + '<path d="M32 89h10m-5-5v10M317 115h10m-5-5v10" opacity=".6"/></svg>'
+  return s + '</svg>'
 }

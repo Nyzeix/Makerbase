@@ -134,7 +134,7 @@ function art(p, interactive = false) {
     i < 0
       ? drawing(p.kind)
       : `<img class="cover" src="${path(p, i)}" alt="${esc(p.files[i].name)}" loading="lazy">`
-  const c = 'art palette' + kinds.indexOf(p.kind)
+  const c = i < 0 ? 'art plan' : 'art'
   return interactive && i >= 0
     ? `<button type="button" data-a="view" data-val="${i}" class="${c}">${html}${icon('zoom')}</button>`
     : `<div class="${c}">${html}</div>`
@@ -171,8 +171,8 @@ function home() {
       (projects.length
         ? `<div class="chips" role="group" aria-label="Type de projet">${['', ...types].map((c) => button('cat', '', c || 'Tous', c === category ? 'active' : '', c)).join('')}</div>
  <div id="results"></div>`
-        : `<section class="panel empty welcome"><div class="art palette2">${drawing('Mixte')}</div>
- <h2>Ton premier projet de fabrication</h2><p>Réunis tes plans, tes photos et ta liste de pièces. Chaque version garde une trace du montage.</p>${button('new', 'plus', 'Créer un projet', 'primary')}</section>`),
+        : `<section class="panel empty welcome"><div class="art plan">${drawing('Mécanique', true)}${drawing('Mixte')}${drawing('Électronique', true)}</div>
+ <h2>Ton premier montage</h2><p>Réunis tes plans, tes photos et tes pièces. Tu pourras retrouver chaque version du montage.</p>${button('new', 'plus', 'Créer un projet', 'primary')}</section>`),
   )
   if (projects.length) results()
 }

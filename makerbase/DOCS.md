@@ -18,7 +18,7 @@ Avec huit vis requises et six en stock à 0,20 € l’unité, **Achats** annonc
 
 La première photo devient la couverture. Dans le formulaire, choisis l’étoile d’une autre photo pour la mettre en premier. Les photos JPEG, PNG, WebP, HEIC, HEIF et AVIF sont conservées dans leur format d’origine. Les aperçus sont générés localement. Une image peut atteindre 52 mégapixels.
 
-Dépose tes modèles FreeCAD (`.FCStd`), STEP, STL, OBJ, 3MF, DXF ou OpenSCAD dans le même formulaire. L’application lit la miniature d’un fichier FreeCAD si elle est intégrée. Télécharge l’original pour modifier le modèle dans FreeCAD. Les illustrations de couverture sans photo dépendent du type de projet.
+Dépose tes modèles FreeCAD (`.FCStd`), STEP, STL, OBJ, 3MF, DXF ou OpenSCAD dans le même formulaire. L’application lit la miniature d’un fichier FreeCAD si elle est intégrée. Télécharge l’original pour modifier le modèle dans FreeCAD. Sans photo, le dessin de couverture illustre le type de projet. Le dessin et le quadrillage sont indicatifs. Pour les cotes, consulte ton fichier d’origine.
 
 Les fichiers KiCad, les PDF, les ZIP et plusieurs formats de texte sont aussi acceptés. Pour un assemblage avec des références externes, conserve l’arborescence dans une archive ZIP. Une version peut contenir 80 fichiers et 400 références. La limite est de 64 Mio par fichier et 128 Mio par requête, formulaire compris. Si nécessaire, enregistre plusieurs lots successifs.
 

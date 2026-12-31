@@ -21,6 +21,13 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1250, height: 800 }, colorScheme: 'light' })
     page.setDefaultTimeout(5000)
     const errors = []
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    page.on('request', (r) => {
+      if (r.url().startsWith('http') && new URL(r.url()).origin !== new URL(url).origin)
+        errors.push('Requête externe')
+    })
     page.on('pageerror', (e) => {
       errors.push(e.message)
       console.error(e.message)
@@ -33,6 +40,7 @@ async function main() {
       click = (a) => el(`[data-a="${a}"]`).first().click()
     const fill = (name, val) => el(`[name="${name}"]`).fill(val)
     const shot = async (label) => {
+      await page.mouse.move(0, 0)
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(120)
       assert.ok(
@@ -43,7 +51,23 @@ async function main() {
     }
     await page.goto(url)
     await el('.welcome').waitFor()
+    const paper = () =>
+      page.evaluate(() => {
+        const body = getComputedStyle(document.body)
+        const plan = getComputedStyle(document.querySelector('.plan'))
+        return [body.backgroundImage, plan.backgroundImage, body.backgroundColor, plan.backgroundColor]
+      })
     await shot('vide')
+    const light = await paper()
+    assert.ok(light.slice(0, 2).every((layer) => layer !== 'none'))
+    await click('theme')
+    const dark = await paper()
+    assert.ok(dark.every((v, i) => v !== light[i] && v !== 'none'))
+    await shot('vide-sombre')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('vide-mobile')
+    await page.setViewportSize({ width: 1250, height: 800 })
+    await click('theme')
     async function create(title, kind, stage, purpose, name, need, have, price, model) {
       await click('new')
       await fill('title', title)
@@ -130,9 +154,12 @@ async function main() {
     assert.equal(await card.locator('.revision').innerText(), 'v1')
     assert.match(await card.locator('.stock').innerText(), /8 sur 12 en stock/)
     assert.match(await card.locator('.stock').innerText(), /4 à acheter/)
+    assert.equal(await el('.card .diagram .detail').count(), 3)
+    assert.deepEqual(await paper(), light)
     await shot('atelier')
     await dimensions('desktop')
     await click('theme')
+    assert.deepEqual(await paper(), dark)
     await shot('sombre')
     await click('buy')
     await el('table').first().waitFor()
@@ -185,6 +212,11 @@ async function main() {
     await shot('mobile-edition')
     await el('button[type=submit]').click()
     await el('.hero .cover').waitFor()
+    assert.equal(await el('.hero .plan, .hero .diagram').count(), 0)
+    assert.equal(
+      await el('.hero .art').evaluate((node) => getComputedStyle(node).backgroundImage),
+      'none',
+    )
     await el('[data-val=files]').click()
     assert.equal(await el('.document').count(), 2)
     await el('.thumb').click()

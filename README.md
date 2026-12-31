@@ -2,15 +2,15 @@
 
 Atelier personnel pour Home Assistant OS. Chaque projet réunit une fiche, des photos, des plans, les pièces disponibles et les achats à prévoir. Chaque enregistrement conserve une version complète du projet. Les données restent dans le stockage de l’application sur le Pi.
 
-[Installer la version 1.0.1](https://github.com/Nyzeix/Makerbase/releases/download/v1.0.1/Makerbase-1.0.1.zip) · [Guide d’utilisation](makerbase/DOCS.md) · [Fiche projet](docs/fiche.png) · [Mode sombre](docs/sombre.png) · [Mobile](docs/mobile.png) · [Liste d’achats](docs/achats-sombre.png) · [Identité visuelle](docs/identite.md)
+[Installer la version 1.0.2](https://github.com/Nyzeix/Makerbase/releases/download/v1.0.2/Makerbase-1.0.2.zip) · [Guide d’utilisation](makerbase/DOCS.md) · [Fiche projet](docs/fiche.png) · [Mode sombre](docs/sombre.png) · [Mobile](docs/mobile.png) · [Liste d’achats](docs/achats-sombre.png) · [Identité visuelle](docs/identite.md)
 
 ![Atelier avec trois projets fictifs](docs/atelier.png)
 
 ## Installer depuis le Mac
 
-Le dépôt GitHub est privé. L’installation locale évite de transmettre un jeton GitHub au Raspberry Pi. L’application démarre vide. Les captures utilisent des exemples fictifs.
+Le dépôt GitHub est privé. L’installation locale évite de transmettre un jeton GitHub au Raspberry Pi. L’application démarre avec [une planche de dessin et aucun projet](docs/vide.png). Les captures utilisent des exemples fictifs.
 
-1. Connecte-toi à GitHub avec le compte qui a accès au dépôt, récupère **Makerbase-1.0.1.zip** dans la [version publiée](https://github.com/Nyzeix/Makerbase/releases/tag/v1.0.1) et décompresse-le sur le Mac. Si tu as déjà le dépôt, le sous-dossier [makerbase](makerbase) contient les mêmes sources.
+1. Connecte-toi à GitHub avec le compte qui a accès au dépôt, récupère **Makerbase-1.0.2.zip** dans la [version publiée](https://github.com/Nyzeix/Makerbase/releases/tag/v1.0.2) et décompresse-le sur le Mac. Si tu as déjà le dépôt, le sous-dossier [makerbase](makerbase) contient les mêmes sources.
 2. Si tu as déjà accès aux applications locales de HAOS, passe à l’étape 4. Sinon, dans **Paramètres → Applications → Installer une application**, installe ou ouvre **Samba share**. Règle ses identifiants, vérifie que le partage `local_apps` est activé et démarre Samba. Conserve les autres partages utilisés.
 3. Depuis le même réseau, dans le Finder, appuie sur **⌘ K**. Saisis `smb://ADRESSE_DU_PI/local_apps` en remplaçant `ADRESSE_DU_PI` par le nom d’hôte ou l’adresse locale actuelle de Home Assistant, sans port. Utilise tes identifiants Samba. Le nom historique de ce partage est `addons`.
 4. Copie **le dossier `makerbase`** à la racine du partage. Vérifie que le chemin obtenu est `local_apps/makerbase/config.yaml` et que `Dockerfile`, `app.py`, `atelier.py`, `server.py`, `requirements.txt` et `web/` se trouvent au même niveau que le manifeste. Évite un deuxième niveau `makerbase/makerbase`.
