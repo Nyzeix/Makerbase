@@ -1,5 +1,6 @@
 name: Makerbase
-version: "1.0.3"
+version: "1.1.0"
+image: "ghcr.io/nyzeix/makerbase"
 slug: makerbase
 description: "Track workshop projects, parts, purchases, photos, FreeCAD models and revisions."
 url: https://github.com/Nyzeix/Makerbase
