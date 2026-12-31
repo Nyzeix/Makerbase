@@ -28,13 +28,9 @@ const paths = {
   star: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
   zoom: 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',
 }
-function icon(name, size = 18) {
+function icon(name) {
   return (
-    '<svg aria-hidden="true" width="' +
-    size +
-    '" height="' +
-    size +
-    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' +
     paths[name] +
     '"/></svg>'
   )
@@ -109,7 +105,8 @@ function drawing(kind) {
       oval(0, 0, z + h, r, white)
     )
   }
-  let s = `<svg aria-hidden="true" class="diagram" viewBox="0 0 360 204" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"><g opacity=".43" stroke-dasharray="4 4" stroke-width=".8">${line([-134, 0], [134, 0]) + line([0, -134], [0, 134])}<path d="M180 11v182"/></g>`
+  const frame = kit ? '0 3 360 216' : '0 12 360 196'
+  let s = `<svg aria-hidden="true" class="diagram" viewBox="${frame}" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"><g opacity=".43" stroke-dasharray="4 4" stroke-width=".8">${line([-134, 0], [134, 0]) + line([0, -134], [0, 134])}<path d="M180 11v182"/></g>`
   if (gear) {
     const teeth = Array.from({ length: 72 }, (_, i) => {
       const a = (i * Math.PI) / 36,

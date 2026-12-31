@@ -4,6 +4,8 @@
 
 Choisis **Nouveau projet**. Décris son style, son utilité et les contraintes de fabrication. Choisis **Mixte** pour un assemblage électronique et mécanique ou **Autre** pour saisir ton propre type. Les filtres reprendront ce type. L’étape **Archivé** conserve la fiche et retire ses pièces de la liste d’achats.
 
+Sous le dessin ou la photo, le cartouche indique le type, l’étape et la version du projet. La barre représente les pièces disponibles pour le montage. Le nombre à acheter est indiqué séparément.
+
 La recherche porte sur le nom, le type, le style, les textes, les pièces et les noms de fichiers. Le bouton lune ou soleil change le thème de ce navigateur.
 
 ## Préparer les achats

@@ -17,7 +17,10 @@ const when = (s) =>
     hour: '2-digit',
     minute: '2-digit',
   })
-const size = (n) => (n < 1048576 ? Math.ceil(n / 1024) + ' Ko' : (n / 1048576).toFixed(1) + ' Mo')
+const size = (n) =>
+  n < 1048576
+    ? Math.ceil(n / 1024) + ' Kio'
+    : (n / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mio'
 const plural = (n, s) => n + ' ' + s + (n > 1 ? 's' : '')
 const money = (p) => (p.price == null ? '—' : euro(p.price))
 const need = (p) => Math.max(0, p.need - p.have)
@@ -105,20 +108,26 @@ function header() {
     (p) => p.parts.filter(need).length,
   )
   $('#head').innerHTML =
-    `<div class="bar wrap"><button type="button" data-a="home" class="brand"><img src="web/mark.svg" width="36" height="36" alt="">Makerbase</button>
+    `<div class="bar wrap"><button type="button" data-a="home" class="brand" aria-label="Makerbase, mes projets"><img src="web/mark.svg" width="32" height="32" alt="">Makerbase</button>
  <nav><button data-a="home" class="${page !== 'buy' ? 'on' : ''}">${icon('grid')}Projets</button><button data-a="buy" class="${page === 'buy' ? 'on' : ''}">${icon('cart')}Achats${count ? `<b class="count">${count}</b>` : ''}</button></nav>
- <div class="row">${tool('theme', dark ? 'sun' : 'moon', dark ? 'Thème clair' : 'Thème sombre')}${page !== 'edit' ? button('new', 'plus', 'Nouveau projet', 'primary') : ''}</div></div>`
+ <div class="row">${tool('theme', dark ? 'sun' : 'moon', dark ? 'Thème clair' : 'Thème sombre')}${page !== 'edit' ? button('new', 'plus', 'Nouveau projet', page === 'detail' || !projects.length ? 'secondary' : 'primary') : ''}</div></div>`
 }
 function go(next, html) {
   $('#toast').hidden = true
   page = next
   header()
   main.innerHTML = html
+  for (const control of main.querySelectorAll('.chips button, .switch button')) {
+    control.setAttribute('aria-pressed', control.matches('.active, .selected'))
+  }
   window.scrollTo(0, 0)
   document.title = (next === 'detail' ? current.title + ' · ' : '') + 'Makerbase'
 }
-const badge = (p) => `<span class="badge s${stages.indexOf(p.stage)}">${esc(p.stage)}</span>`
-const type = (p) => `<span class="type">${icon(kindIcon(p.kind), 15)}${esc(p.kind)}</span>`
+// Même cartouche au bas de la vue du projet pour la grille, la liste et la fiche.
+function cartouche(p) {
+  return `<div class="cartouche"><span class="type" title="${esc(p.kind)}">${icon(kindIcon(p.kind))}<span>${esc(p.kind)}</span></span>
+    <span class="phase">${esc(p.stage)}</span><span class="revision" aria-label="Version ${p.rev}">v${p.rev}</span></div>`
+}
 function art(p, interactive = false) {
   const i = p.files.findIndex((f) => f.kind === 'photo')
   const html =
@@ -131,32 +140,39 @@ function art(p, interactive = false) {
     : `<div class="${c}">${html}</div>`
 }
 function stock(p) {
-  const n = total(p.parts, (x) => x.need),
-    ok = n - total(p.parts, need)
-  return n
-    ? `<span class="stock"><progress max="${n}" value="${ok}" class="${ok === n ? 'full' : ''}"></progress>${ok}/${n} pièces</span>`
-    : '<span>Aucune pièce</span>'
+  const required = total(p.parts, (part) => part.need)
+  if (!required) return '<span class="stock">Aucune pièce renseignée</span>'
+  const missing = total(p.parts, need)
+  const available = required - missing
+  return `<span class="stock">
+    <span><b>${available}</b> sur <b>${required}</b> en stock</span>
+    <span class="${missing ? 'warn' : 'ok'}">${missing ? `<b>${missing}</b> à acheter` : 'Au complet'}</span>
+    <progress aria-label="Pièces disponibles" max="${required}" value="${available}" class="${missing ? '' : 'full'}"></progress>
+ </span>`
 }
 function card(p) {
-  return `<button type="button" class="card panel" data-a="open" data-val="${p.id}">${art(p)}${badge(p)}
- <div class="body"><div class="row spread">${type(p)}<span class="version">v${p.rev}</span></div>
- <h2>${esc(p.title)}</h2><p>${esc(p.purpose || p.description || p.style || 'Fiche en cours de rédaction')}</p>
- <div class="cardfoot">${stock(p)}<span>${icon('clip', 16)}${p.files.length}</span></div></div></button>`
+  return `<button type="button" class="card panel" data-a="open" data-val="${p.id}">
+    ${art(p)}${cartouche(p)}
+    <div class="body">
+     <h2>${esc(p.title)}</h2>
+     <p>${esc(p.purpose || p.description || p.style || 'Description à compléter')}</p>
+     <div class="cardfoot">${stock(p)}<span class="filecount" title="${plural(p.files.length, 'fichier')}" aria-label="${plural(p.files.length, 'fichier')}">${icon('clip')}${p.files.length}</span></div>
+    </div></button>`
 }
 function home() {
   const types = [...new Set(projects.map((p) => p.kind))].sort((a, b) => a.localeCompare(b, 'fr'))
   if (!types.includes(category)) category = ''
-  const filters = `<div class="filters"><label class="search">${icon('search')}<input id="query" type="search" placeholder="Rechercher…" aria-label="Rechercher un projet ou une pièce" value="${esc(search)}"></label>
+  const filters = `<div class="filters"><label class="search">${icon('search')}<input id="query" type="search" placeholder="Projet ou pièce" aria-label="Rechercher un projet ou une pièce" value="${esc(search)}"></label>
  <select aria-label="Filtrer par étape" id="stage"><option value="">Toutes les étapes</option>${options(stages, stage)}</select>
  <div class="switch">${tool('grid', 'grid', 'Grille', '', list ? '' : 'selected')}${tool('list', 'list', 'Liste', '', list ? 'selected' : '')}</div></div>`
   go(
     'home',
     `<div class="heading"><h1>Mes projets <small id="count"></small></h1>${projects.length ? filters : ''}</div>` +
       (projects.length
-        ? `<div class="chips">${['', ...types].map((c) => button('cat', c ? kindIcon(c) : '', c || 'Tous', c === category ? 'active' : '', c)).join('')}</div>
+        ? `<div class="chips" role="group" aria-label="Type de projet">${['', ...types].map((c) => button('cat', '', c || 'Tous', c === category ? 'active' : '', c)).join('')}</div>
  <div id="results"></div>`
         : `<section class="panel empty welcome"><div class="art palette2">${drawing('Mixte')}</div>
- <h2>Ton premier projet d’atelier</h2><p>Rassemble tes plans, tes photos et tes pièces. Tu pourras retrouver chaque version, du premier croquis au montage final.</p>${button('new', 'plus', 'Créer un projet', 'primary')}</section>`),
+ <h2>Ton premier projet de fabrication</h2><p>Réunis tes plans, tes photos et ta liste de pièces. Chaque version garde une trace du montage.</p>${button('new', 'plus', 'Créer un projet', 'primary')}</section>`),
   )
   if (projects.length) results()
 }
@@ -204,9 +220,8 @@ function detail() {
   go(
     'detail',
     `<div class="heading tight">${button('home', 'arrow', 'Mes projets', 'back')}<div class="row">${saveLink(p)}${controls}</div></div>
- ${past ? `<div class="banner">Version historique v${p.rev} · Lecture seule</div>` : ''}
- <section class="hero panel">${art(p, true)}<div class="overview">
- <div class="row">${badge(p)}${type(p)}<span class="version">v${p.rev}</span></div>
+ ${past ? `<div class="banner">Version v${p.rev} · Lecture seule</div>` : ''}
+ <section class="hero panel"><div class="plate">${art(p, true)}${cartouche(p)}</div><div class="overview">
  <h1>${esc(p.title)}</h1>${p.style ? `<span class="style">${esc(p.style)}</span>` : ''}
  ${p.purpose ? `<h3>Utilité</h3><p>${esc(p.purpose)}</p>` : ''}
  ${p.description ? `<h3>Description</h3><p>${esc(p.description)}</p>` : ''}
@@ -222,13 +237,28 @@ function detail() {
   )
   section()
 }
-function partRow(r, i, project, shop = false) {
-  const left = need(r)
-  const link = r.url
-    ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank" title="Ouvrir le lien d’achat">${esc(r.name)} ${icon('external', 15)}</a>`
-    : esc(r.name)
-  return `<div class="part"><b>${link}</b><span>${r.have} / ${r.need} en stock</span><span class="${left ? 'warn' : 'ok'}">${left ? left + ' à acheter' : 'Au complet'}</span><span>${money(r)} / u.</span>
- ${shop ? button('received', 'check', 'Reçu', 'secondary', project.id + ':' + i) : `<strong>${r.price === null ? '—' : euro(r.price * left)}</strong>`}</div>`
+function partsTable(project, shopping = false) {
+  const rows = project.parts
+    .map((r, i) => {
+      const left = need(r)
+      if (shopping && !left) return ''
+      const name = r.url
+        ? `<a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank" title="Ouvrir le lien d’achat">${esc(r.name)} ${icon('external')}</a>`
+        : esc(r.name)
+      const amount = r.price === null ? '—' : euro(r.price * left)
+      return `<tr class="part">
+      <th scope="row">${name}</th>
+      <td class="quantity">${r.have} / ${r.need}<span> en stock</span></td>
+      <td class="missing ${left ? 'warn' : 'ok'}">${left ? `${left}<span> à acheter</span>` : 'Au complet'}</td>
+      <td class="unit">${money(r)}<span> / u.</span></td>
+      <td class="amount">${shopping ? button('received', 'check', 'Reçu', 'secondary', project.id + ':' + i) : `<span>À prévoir </span>${amount}`}</td>
+    </tr>`
+    })
+    .join('')
+  return `<div class="panel nomenclature"><table aria-label="Pièces pour ${esc(project.title)}">
+    <thead><tr><th scope="col">Référence</th><th scope="col">En stock / requis</th>
+    <th scope="col">À acheter</th><th scope="col">Prix unitaire</th><th scope="col">${shopping ? 'Réception' : 'À prévoir'}</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`
 }
 const empty = (text, action = '') => `<div class="empty panel"><p>${text}</p>${action}</div>`
 const notes = (parts) =>
@@ -242,10 +272,10 @@ function section() {
   if (tab === 'parts') {
     const parts = p.parts
     html = parts.length
-      ? `<div class="row spread metrics">${stock(p)}<span>Coût total <b>${budget(parts, (r) => r.need)}</b></span><span>Reste à acheter <b>${budget(parts, need)}</b></span></div>
-   <div class="panel">${parts.map((r, i) => partRow(r, i, p)).join('')}</div>${notes(parts)}`
+      ? `<div class="row spread metrics">${stock(p)}<span>Coût total <b>${budget(parts, (r) => r.need)}</b></span><span>Budget restant <b>${budget(parts, need)}</b></span></div>
+   ${partsTable(p)}${notes(parts)}`
       : empty(
-          'Aucune pièce dans cette version.',
+          'Aucune pièce dans cette version',
           editable ? button('addparts', 'plus', 'Ajouter des pièces', 'secondary') : '',
         )
   } else if (tab === 'files') {
@@ -253,26 +283,32 @@ function section() {
       ? `<div class="documents">${p.files
           .map(
             (f, i) => `<article class="panel document">
-   ${f.preview ? `<button data-a="view" data-val="${i}" class="thumb"><img src="${path(p, i)}" alt="Agrandir"></button>` : icon(f.kind === 'model' ? 'box' : 'file', 36)}
+   ${f.preview ? `<button data-a="view" data-val="${i}" class="thumb"><img src="${path(p, i)}" alt="Agrandir"></button>` : icon(f.kind === 'model' ? 'box' : 'file')}
    <div><b>${esc(f.name)}</b><small>${f.kind === 'model' ? 'Modèle' : f.kind === 'photo' ? 'Photo' : 'Document'} · ${size(f.size)}</small></div>
    <a aria-label="Télécharger ${esc(f.name)}" class="tool" download href="${path(p, i, 'original')}">${icon('download')}</a></article>`,
           )
           .join('')}</div>`
       : empty(
-          'Aucun fichier dans cette version.',
+          'Aucun fichier dans cette version',
           editable ? button('addfiles', 'upload', 'Joindre un fichier', 'secondary') : '',
         )
   } else {
     html = `<div class="panel">${versions
       .map(
-        (v, i) => `<div class="history"><div class="v">v${v.rev}</div><div class="grow">
+        (
+          v,
+          i,
+        ) => `<div class="history" ${v === p ? 'aria-current="true"' : ''}><div class="v">v${v.rev}</div><div class="grow">
    <b>${esc(v.tag || v.memo || (v.rev === 1 ? 'Création du projet' : 'Mise à jour'))}</b>
    ${v.tag && v.memo ? `<p>${esc(v.memo)}</p>` : ''}
    <small>${when(v.saved)} · ${plural(v.parts.length, 'référence')} · ${plural(v.files.length, 'fichier')}</small>
    <div class="diff">${changes(v, versions[i + 1])}</div></div>
-   ${v === p ? '<span class="ok">Affichée</span>' : button('revision', '', 'Consulter', 'secondary', i)}</div>`,
+   ${v === p ? '<span class="viewing">Affichée</span>' : button('revision', '', 'Consulter', 'secondary', i)}</div>`,
       )
       .join('')}</div>`
+  }
+  for (const control of main.querySelectorAll('.tabs button')) {
+    control.setAttribute('aria-pressed', control.dataset.val === tab)
   }
   $('#section').innerHTML = html
 }
@@ -301,11 +337,8 @@ function buying() {
     `<div class="heading"><h1>Liste d’achats</h1></div>` +
       (groups.length
         ? `<div class="metrics row spread"><span>${plural(total(all, need), 'pièce')} · ${plural(all.length, 'référence')} · ${plural(groups.length, 'projet')}</span><span>Budget restant <b>${budget(all, need)}</b></span></div>
- ${groups.map((p) => `<div class="shop"><div class="row spread">${button('open', 'box', p.title, 'back', p.id)}<b>${budget(p.parts, need)}</b></div><div class="panel">${p.parts.map((r, i) => (need(r) ? partRow(r, i, p, true) : '')).join('')}</div></div>`).join('')}${notes(all)}<small>Les projets archivés sont exclus. « Reçu » complète le stock de la ligne et crée une version.</small>`
-        : empty(
-            'Aucune pièce manquante dans les projets non archivés.',
-            button('home', 'arrow', 'Mes projets', 'secondary'),
-          )),
+ ${groups.map((p) => `<div class="shop"><div class="row spread">${button('open', 'box', p.title, 'back', p.id)}<b>${budget(p.parts, need)}</b></div>${partsTable(p, true)}</div>`).join('')}${notes(all)}<small>Les projets archivés sont exclus. « Reçu » complète le stock et crée une version.</small>`
+        : empty('Aucune pièce à acheter', button('home', 'arrow', 'Mes projets', 'secondary'))),
   )
 }
 function lightbox(i) {
@@ -341,7 +374,7 @@ function edit(p, anchor) {
  <div id="rows">${p?.parts.map(rowForm).join('') || ''}</div><div class="row spread" id="subtotal"></div></section>
  <section class="panel formbox" id="filebox"><h2>Photos, modèles et documents</h2>
  <p>La première photo sert de couverture. Tu peux aussi joindre tes plans FreeCAD, STEP, STL, KiCad, PDF ou ZIP.</p>
- <label class="drop" id="drop">${icon('upload', 25)}<b>Choisir ou déposer des fichiers</b><small>64 Mio par fichier · 128 Mio par enregistrement</small><input type="file" id="uploads" multiple></label>
+ <label class="drop" id="drop">${icon('upload')}<b>Choisir ou déposer des fichiers</b><small>64 Mio par fichier · 128 Mio par enregistrement</small><input type="file" id="uploads" multiple></label>
  <div id="attachments"></div></section>
  <section class="panel formbox"><h2>Version ${draft.base + 1}</h2>
  <div class="fields"><label>Repère de version<input name="tag" maxlength="80" placeholder="Ex. Prototype B"></label>
@@ -357,7 +390,7 @@ function rowForm(r = { need: 1, have: 0, price: null }) {
   return `<div class="partedit"><label class="partname">Pièce *<input required maxlength="160" data-k="name" placeholder="Vis M3 × 12" value="${esc(r.name)}"></label>
  <label>Requis<input type="number" min="1" max="99999" required data-k="need" value="${r.need}"></label>
  <label>En stock<input type="number" min="0" max="99999" required data-k="have" value="${r.have}"></label>
- <label>Prix/u. (€)<input type="number" min="0" max="999999.99" step="0.01" data-k="price" placeholder="—" value="${r.price === null ? '' : r.price / 100}"></label>
+ <label>Prix unit. (€)<input type="number" min="0" max="999999.99" step="0.01" data-k="price" placeholder="—" value="${r.price === null ? '' : r.price / 100}"></label>
  ${tool('delpart', 'trash', 'Retirer la pièce')}
  <label class="url">Lien d’achat<input type="url" maxlength="2048" placeholder="https://…" data-k="url" value="${esc(r.url)}"></label>
  <div class="row"><small class="balance"></small>${button('have', '', 'Tout en stock', 'link')}</div></div>`
@@ -385,7 +418,7 @@ function parts() {
 function summary() {
   const rows = parts()
   $('#subtotal').innerHTML = rows.length
-    ? `<span>Reste à acheter <b>${budget(rows, need)}</b></span>${notes(rows)}`
+    ? `<span>Budget restant <b>${budget(rows, need)}</b></span>${notes(rows)}`
     : ''
 }
 async function addFiles(incoming) {
@@ -435,9 +468,9 @@ function showFiles() {
   $('#attachments').innerHTML = draft.files
     .map(
       (f, i) => `<div class="attachment row">
- ${f.source ? `<img src="${esc(f.source)}" alt="">` : icon('file', 26)}
+ ${f.source ? `<img src="${esc(f.source)}" alt="">` : icon('file')}
  <div class="grow"><b>${esc(f.name)}</b><small>${size(f.size)}${f === top ? ' · Couverture' : ''}</small></div>
- ${f.kind === 'photo' && f !== top ? tool('cover', 'star', 'Définir en couverture', i) : ''}
+ ${f.kind === 'photo' && f !== top ? tool('cover', 'star', 'Choisir comme couverture', i) : ''}
  ${tool('remove', 'close', 'Retirer le fichier', i)}</div>`,
     )
     .join('')
